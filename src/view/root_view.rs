@@ -26,7 +26,7 @@ impl RootView {
 	pub fn new(win: &mut Window, cx: &mut Context<Self>) -> Self {
 		// -- Subviews
 		let hello = cx.new(|cx| HelloMiniView::new(win, cx));
-		let chat = cx.new(|_| ChatMiniView);
+		let chat = cx.new(ChatMiniView::new);
 		Self {
 			active_mini: MiniApp::Hello,
 			switcher_open: false,
@@ -62,7 +62,6 @@ impl Render for RootView {
 				div()
 					// -- Layout
 					.size_full()
-					.pt(px(TITLEBAR_H))
 					// -- Style
 					.bg(oklch(0.22, 0.025, 255.))
 					.rounded(px(INNER_RADIUS))

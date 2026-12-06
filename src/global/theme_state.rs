@@ -1,6 +1,6 @@
 use gpui::{Global, Pixels, px};
 
-const DEFAULT_REM_SIZE: Pixels = px(16.);
+const DEFAULT_REM_SIZE: Pixels = px(20.);
 const REM_SIZE_STEP: Pixels = px(4.);
 const MIN_REM_SIZE: Pixels = px(4.);
 

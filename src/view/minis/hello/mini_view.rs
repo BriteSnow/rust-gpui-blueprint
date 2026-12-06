@@ -36,7 +36,7 @@ impl Render for HelloMiniView {
 			// -- Identity
 			.id("home-content")
 			// -- Layout
-			.flex_1()
+			.size_full()
 			.min_h(px(0.))
 			.flex()
 			.flex_col()

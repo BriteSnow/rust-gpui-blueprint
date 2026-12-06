@@ -4,7 +4,7 @@ use crate::view::RootView;
 use crate::win;
 use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
 
-const INITIAL_WINDOW: (f32, f32) = (480., 280.); // (width, height)
+const INITIAL_WINDOW: (f32, f32) = (640., 380.); // (width, height)
 pub const TITLEBAR_H: f32 = 36.;
 const TRAFFIC_LIGHT_H: f32 = 14.;
 
