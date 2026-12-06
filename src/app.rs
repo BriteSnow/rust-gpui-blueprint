@@ -2,9 +2,11 @@ use crate::action::bind_zoom_shortcuts;
 use crate::global::ThemeState;
 use crate::view::RootView;
 use crate::win;
-use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
 
 const INITIAL_WINDOW: (f32, f32) = (480., 280.); // (width, height)
+pub const TITLEBAR_H: f32 = 36.;
+const TRAFFIC_LIGHT_H: f32 = 14.;
 
 pub fn run_app() {
 	gpui_platform::application().run(start_app);
@@ -21,14 +23,15 @@ fn start_app(app: &mut App) {
 	let options = WindowOptions {
 		window_bounds: Some(WindowBounds::Windowed(bounds)),
 		titlebar: Some(TitlebarOptions {
-			title: Some("GPUI Cooking".into()),
+			appears_transparent: true,
+			traffic_light_position: Some(point(px(12.), px((TITLEBAR_H - TRAFFIC_LIGHT_H) / 2.))),
 			..Default::default()
 		}),
 		..Default::default()
 	};
 
 	// -- Open Window
-	if let Err(error) = app.open_window(options, |_win, app| app.new(|_cx| RootView)) {
+	if let Err(error) = app.open_window(options, |_win, app| app.new(RootView::new)) {
 		eprintln!("Could not open the app window: {error}");
 		app.quit();
 		return;
