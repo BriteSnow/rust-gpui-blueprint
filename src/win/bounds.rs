@@ -1,7 +1,7 @@
 use gpui::{App, Bounds, Pixels, Size, point, px};
 
 const WINDOW_TOP_RIGHT_OFFSET_X: Pixels = px(32.);
-const WINDOW_TOP_RIGHT_OFFSET_Y: Pixels = px(192.);
+const WINDOW_TOP_RIGHT_OFFSET_Y: Pixels = px(400.);
 
 pub fn pos_win(app: &App, size: Size<Pixels>) -> Bounds<Pixels> {
 	let origin = app.primary_display().map_or_else(

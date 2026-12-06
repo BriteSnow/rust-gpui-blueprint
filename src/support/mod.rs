@@ -1,5 +1,5 @@
 // region:    --- Modules
 
-pub mod win;
+pub mod color;
 
 // endregion: --- Modules

@@ -20,9 +20,11 @@ debug = false
 
 [dependencies]
 # -- Async
-tokio = { version = "1", features = ["full"] }
+## Note: used by gpui, not no need to have tokio::main
+# tokio = { version = "1", features = ["full"] }
 # -- Others
 derive_more = {version = "2", features = ["from", "display"] }
+palette = "0.7.7"
 # -- GPUI
 gpui-pre = "=0.3.14"
 gpui-pre-platform = { version = "=0.3.14", features = ["font-kit"] }

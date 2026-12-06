@@ -1,11 +1,16 @@
-use crate::support::win;
+use crate::action::bind_zoom_shortcuts;
+use crate::global::ThemeState;
 use crate::view::RootView;
+use crate::win;
 use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 const INITIAL_WINDOW: (f32, f32) = (480., 280.); // (width, height)
 
 pub fn run_app() {
 	gpui_platform::application().run(|app: &mut App| {
+		app.set_global(ThemeState::default());
+		bind_zoom_shortcuts(app);
+
 		let (width, height) = INITIAL_WINDOW;
 		let bounds = win::pos_win(app, size(px(width), px(height)));
 		let options = WindowOptions {
