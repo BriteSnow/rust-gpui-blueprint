@@ -1,14 +1,16 @@
 // region:    --- Modules
 
+mod app;
 mod error;
+mod support;
+mod view;
 
 pub use error::{Error, Result};
 
 // endregion: --- Modules
 
-#[tokio::main]
-async fn main() -> Result<()> {
-	println!("Hello, world!");
+use app::run_app;
 
-	Ok(())
+fn main() {
+	run_app();
 }

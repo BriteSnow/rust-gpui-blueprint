@@ -1,0 +1,34 @@
+use crate::support::win;
+use crate::view::RootView;
+use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+
+const INITIAL_WINDOW: (f32, f32) = (480., 280.); // (width, height)
+
+pub fn run_app() {
+	gpui_platform::application().run(|app: &mut App| {
+		let (width, height) = INITIAL_WINDOW;
+		let bounds = win::pos_win(app, size(px(width), px(height)));
+		let options = WindowOptions {
+			window_bounds: Some(WindowBounds::Windowed(bounds)),
+			titlebar: Some(TitlebarOptions {
+				title: Some("GPUI Cooking".into()),
+				..Default::default()
+			}),
+			..Default::default()
+		};
+
+		if let Err(error) = app.open_window(options, |_win, app| app.new(|_cx| RootView)) {
+			eprintln!("Could not open the app window: {error}");
+			app.quit();
+			return;
+		}
+
+		app.activate(true);
+		app.on_window_closed(|app, _win_id| {
+			if app.windows().is_empty() {
+				app.quit();
+			}
+		})
+		.detach();
+	});
+}
