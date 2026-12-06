@@ -14,6 +14,7 @@ pub fn run_app() {
 
 fn start_app(app: &mut App) {
 	// -- App Setup
+	gpui_component::init(app);
 	app.set_global(ThemeState::default());
 	bind_zoom_shortcuts(app);
 
@@ -31,7 +32,14 @@ fn start_app(app: &mut App) {
 	};
 
 	// -- Open Window
-	if let Err(error) = app.open_window(options, |_win, app| app.new(RootView::new)) {
+	if let Err(error) = app.open_window(
+		options,
+		//
+		|win, app| {
+			let view = app.new(|cx| RootView::new(win, cx));
+			app.new(|cx| gpui_component::Root::new(view, win, cx))
+		},
+	) {
 		eprintln!("Could not open the app window: {error}");
 		app.quit();
 		return;

@@ -23,9 +23,9 @@ pub struct RootView {
 
 /// Constructor
 impl RootView {
-	pub fn new(cx: &mut Context<Self>) -> Self {
+	pub fn new(win: &mut Window, cx: &mut Context<Self>) -> Self {
 		// -- Subviews
-		let hello = cx.new(|_| HelloMiniView);
+		let hello = cx.new(|cx| HelloMiniView::new(win, cx));
 		let chat = cx.new(|_| ChatMiniView);
 		Self {
 			active_mini: MiniApp::Hello,
