@@ -2,6 +2,7 @@
 name = "gpui-cooking"
 version = "0.1.0"
 edition = "2024"
+license = "MIT or Apache"
 
 [lints.rust]
 unsafe_code = "forbid"
