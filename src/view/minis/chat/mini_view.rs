@@ -1,29 +1,39 @@
 use super::chat_list_view::ChatListView;
+use super::chat_mini_state::{ChatId, ChatMiniState};
 use super::chat_view::ChatView;
 use crate::support::color::oklch;
-use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px};
+use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
 
 pub struct ChatMiniView {
+	// -- States
+	state: Entity<ChatMiniState>,
+
 	// -- Subviews
 	chat_list: Entity<ChatListView>,
 	chat: Entity<ChatView>,
+
+	_selection_subscription: Subscription,
 }
 
 /// Constructor
 impl ChatMiniView {
 	pub fn new(cx: &mut Context<Self>) -> Self {
+		// -- States
+		let state = cx.new(|_| ChatMiniState::default());
+
 		// -- Subviews
-		let chat = ChatView::new(
-			"design-review",
-			vec![
-				"How does the new layout look?".into(),
-				"The sidebar and message pane feel balanced. Let's keep the composer at the bottom so it stays easy to find.".into(),
-				"Agreed. Let's go with that.".into(),
-			],
-		);
-		let chat_list = cx.new(|_| ChatListView::new(chat.chat_id()));
-		let chat = cx.new(|_| chat);
-		Self { chat_list, chat }
+		let chat_list = cx.new(|_| ChatListView::new(state.clone()));
+		let chat = cx.new(|_| ChatView::new(state.clone()));
+		let selection_subscription = cx.subscribe(&chat_list, |this, _, event, cx| {
+			this.select_chat(event.0, cx);
+		});
+
+		Self {
+			state,
+			chat_list,
+			chat,
+			_selection_subscription: selection_subscription,
+		}
 	}
 }
 
@@ -42,5 +52,16 @@ impl Render for ChatMiniView {
 			// -- Content
 			.child(self.chat_list.clone())
 			.child(self.chat.clone())
+	}
+}
+
+/// Selection
+impl ChatMiniView {
+	fn select_chat(&mut self, id: ChatId, cx: &mut Context<Self>) {
+		self.state.update(cx, |state, cx| {
+			if state.select_chat(id) {
+				cx.notify();
+			}
+		});
 	}
 }

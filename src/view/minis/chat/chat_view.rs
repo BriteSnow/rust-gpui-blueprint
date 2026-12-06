@@ -1,41 +1,28 @@
+use super::chat_mini_state::ChatMiniState;
 use crate::support::color::oklch;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-	Context, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Window, div,
-	px, relative,
+	Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
+	Window, div, px, relative,
 };
 
 pub struct ChatView {
-	state: ChatState,
-}
-
-pub struct ChatState {
-	chat_id: String,
-	messages: Vec<String>,
+	// -- States
+	state: Entity<ChatMiniState>,
 }
 
 /// Constructor
 impl ChatView {
-	pub fn new(chat_id: impl Into<String>, messages: Vec<String>) -> Self {
-		Self {
-			state: ChatState {
-				chat_id: chat_id.into(),
-				messages,
-			},
-		}
-	}
-}
-
-/// Accessors
-impl ChatView {
-	pub fn chat_id(&self) -> &str {
-		&self.state.chat_id
+	pub(super) fn new(state: Entity<ChatMiniState>) -> Self {
+		Self { state }
 	}
 }
 
 /// Rendering
 impl Render for ChatView {
-	fn render(&mut self, _win: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let messages = self.state.read(cx).active_messages();
+
 		div()
 			// -- Layout
 			.min_w_0()
@@ -50,14 +37,14 @@ impl Render for ChatView {
 			// -- Style
 			.bg(oklch(0.25, 0.014, 250.))
 			// -- Content
-			.child(self.div_messages())
+			.child(self.div_messages(messages))
 			.child(self.div_composer())
 	}
 }
 
 /// Sub Divs
 impl ChatView {
-	fn div_messages(&self) -> impl IntoElement {
+	fn div_messages(&self, messages: &[&'static str]) -> impl IntoElement {
 		div()
 			// -- Identity
 			.id("chat-messages")
@@ -72,15 +59,14 @@ impl ChatView {
 			.overflow_y_scroll()
 			// -- Content
 			.children(
-				self.state
-					.messages
+				messages
 					.iter()
 					.enumerate()
 					.map(|(index, message)| self.div_message(message, index % 2 == 0)),
 			)
 	}
 
-	fn div_message(&self, message: &str, outgoing: bool) -> impl IntoElement {
+	fn div_message(&self, message: &'static str, outgoing: bool) -> impl IntoElement {
 		let (background, text) = if outgoing {
 			(oklch(0.39, 0.028, 251.), oklch(0.92, 0.014, 250.))
 		} else {
@@ -100,7 +86,7 @@ impl ChatView {
 			.rounded(px(14.))
 			.text_color(text)
 			// -- Content
-			.child(message.to_owned())
+			.child(message)
 	}
 
 	fn div_composer(&self) -> impl IntoElement {

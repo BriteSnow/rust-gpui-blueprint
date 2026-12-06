@@ -1,52 +1,33 @@
+use super::chat_mini_state::{ChatId, ChatMiniState, ChatRecord};
 use crate::support::color::oklch;
-use gpui::{Context, IntoElement, ParentElement, Render, Styled, Window, div, px, relative};
+use gpui::{
+	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
+	StatefulInteractiveElement, Styled, Window, div, px, relative,
+};
 
 pub struct ChatListView {
-	state: ChatListState,
+	// -- States
+	state: Entity<ChatMiniState>,
 }
 
-pub struct ChatListState {
-	active_chat_id: String,
-	chats: Vec<ChatListItem>,
-}
-
-struct ChatListItem {
-	id: &'static str,
-	title: &'static str,
-}
+pub(super) struct ChatSelected(pub(super) ChatId);
 
 /// Constructor
 impl ChatListView {
-	pub fn new(active_chat_id: impl Into<String>) -> Self {
-		Self {
-			state: ChatListState {
-				active_chat_id: active_chat_id.into(),
-				chats: vec![
-					ChatListItem {
-						id: "design-review",
-						title: "Design review",
-					},
-					ChatListItem {
-						id: "project-notes",
-						title: "Project notes",
-					},
-					ChatListItem {
-						id: "ideas",
-						title: "Ideas",
-					},
-					ChatListItem {
-						id: "weekly-sync",
-						title: "Weekly sync",
-					},
-				],
-			},
-		}
+	pub(super) fn new(state: Entity<ChatMiniState>) -> Self {
+		Self { state }
 	}
 }
 
+/// Selection events
+impl EventEmitter<ChatSelected> for ChatListView {}
+
 /// Rendering
 impl Render for ChatListView {
-	fn render(&mut self, _win: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+		let state = self.state.read(cx);
+		let active_chat_id = state.active_chat_id();
+
 		div()
 			// -- Layout
 			.w(relative(0.30))
@@ -61,14 +42,19 @@ impl Render for ChatListView {
 			// -- Style
 			.bg(oklch(0.22, 0.012, 250.))
 			// -- Content
-			.children(self.state.chats.iter().map(|chat| self.div_chat_row(chat)))
+			.children(
+				state
+					.chats()
+					.iter()
+					.map(|chat| self.div_chat_row(chat, chat.id == active_chat_id, cx)),
+			)
 	}
 }
 
 /// Sub Divs
 impl ChatListView {
-	fn div_chat_row(&self, chat: &ChatListItem) -> impl IntoElement {
-		let active = self.state.active_chat_id == chat.id;
+	fn div_chat_row(&self, chat: &ChatRecord, active: bool, cx: &Context<Self>) -> impl IntoElement {
+		let id = chat.id;
 		let (background, text) = if active {
 			(oklch(0.37, 0.047, 160.), oklch(0.92, 0.026, 158.))
 		} else {
@@ -76,6 +62,8 @@ impl ChatListView {
 		};
 
 		div()
+			// -- Identity
+			.id(id)
 			// -- Layout
 			.px(px(10.))
 			.py(px(7.))
@@ -84,7 +72,10 @@ impl ChatListView {
 			.rounded(px(7.))
 			.text_color(text)
 			.truncate()
+			.cursor_pointer()
 			// -- Content
 			.child(chat.title)
+			// -- Behavior
+			.on_click(cx.listener(move |_, _, _, cx| cx.emit(ChatSelected(id))))
 	}
 }

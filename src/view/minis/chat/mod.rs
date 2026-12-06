@@ -1,6 +1,7 @@
 // region:    --- Modules
 
 mod chat_list_view;
+mod chat_mini_state;
 mod chat_view;
 mod mini_view;
 

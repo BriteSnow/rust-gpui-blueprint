@@ -28,7 +28,7 @@ impl RootView {
 		let hello = cx.new(|cx| HelloMiniView::new(win, cx));
 		let chat = cx.new(ChatMiniView::new);
 		Self {
-			active_mini: MiniApp::Hello,
+			active_mini: MiniApp::Chat,
 			switcher_open: false,
 			hello,
 			chat,
