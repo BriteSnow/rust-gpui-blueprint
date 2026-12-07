@@ -3,7 +3,7 @@ use gpui_component::ThemeMode;
 
 /// Palette for window chrome, controls, and shared icons.
 pub fn chrome() -> Scale {
-	Scale::new([
+	Scale::new_oklch([
 		(0.984, 0., 0.),        // 050
 		(0.968, 0.015, 200.),   // 100
 		(0.9485, 0.0155, 200.), // 150
@@ -22,7 +22,7 @@ pub fn chrome() -> Scale {
 
 /// Accent palette for selection states, active icons, and primary actions.
 pub fn prime() -> Scale {
-	Scale::new([
+	Scale::new_oklch([
 		(0.984, 0.008, 158.),  // 050
 		(0.968, 0.016, 158.),  // 100
 		(0.9485, 0.024, 158.), // 150
@@ -46,7 +46,7 @@ pub fn slate(mode: ThemeMode) -> Scale {
 		ThemeMode::Light => (0.976, 0.918, 0.850),
 	};
 
-	Scale::new([
+	Scale::new_oklch([
 		(0.984, 0.003, 248.),  // 050
 		(l100, 0.007, 248.),   // 100
 		(0.9485, 0.010, 255.), // 150
