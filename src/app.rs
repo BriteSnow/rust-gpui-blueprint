@@ -1,6 +1,7 @@
-use crate::action::bind_zoom_shortcuts;
+use crate::action::{bind_color_mode_shortcut, bind_zoom_shortcuts};
 use crate::assets::AppAssets;
 use crate::global::UiPrefsState;
+use crate::theme::ThemeColors;
 use crate::view::RootView;
 use crate::win;
 use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
@@ -18,7 +19,9 @@ fn start_app(app: &mut App) {
 	// -- App Setup
 	gpui_component::init(app);
 	UiPrefsState::init(app);
+	ThemeColors::init(app);
 	bind_zoom_shortcuts(app);
+	bind_color_mode_shortcut(app);
 
 	// -- Window Options
 	let (width, height) = INITIAL_WINDOW;

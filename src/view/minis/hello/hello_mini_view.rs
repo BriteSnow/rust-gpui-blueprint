@@ -1,4 +1,4 @@
-use crate::theme::Colors;
+use crate::theme::ColorsExt as _;
 use gpui::{
 	AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Render,
 	StatefulInteractiveElement as _, Styled, Window, div, px, rems,
@@ -44,7 +44,7 @@ impl Render for HelloMiniView {
 			.px_4()
 			.overflow_y_scroll()
 			// -- Style
-			.bg(Colors::win_background())
+			.bg(cx.colors().base.win_background)
 			// .rounded_b(px(INNER_RADIUS))
 			// -- Content
 			.child(self.div_home_spacer())

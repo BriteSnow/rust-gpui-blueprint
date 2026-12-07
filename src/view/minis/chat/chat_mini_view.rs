@@ -1,7 +1,7 @@
 use super::chat_list_view::ChatListView;
 use super::chat_mini_state::{ChatId, ChatMiniState};
 use super::chat_view::ChatView;
-use crate::theme::Colors;
+use crate::theme::ColorsExt as _;
 use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
 
 pub struct ChatMiniView {
@@ -39,7 +39,7 @@ impl ChatMiniView {
 
 /// Rendering
 impl Render for ChatMiniView {
-	fn render(&mut self, _win: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		div()
 			// -- Layout
 			.size_full()
@@ -47,7 +47,7 @@ impl Render for ChatMiniView {
 			// -- Style
 			.overflow_hidden()
 			.rounded(px(12.))
-			.text_color(Colors::txt_chat())
+			.text_color(cx.colors().chat.txt)
 			.text_sm()
 			// -- Content
 			.child(self.chat_list.clone())

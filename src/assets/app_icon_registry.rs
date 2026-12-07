@@ -8,6 +8,8 @@ impl AppIconRegistry {
 	pub const CHEVRON_DOWN: &'static str = "icons/chevron-down.svg";
 	pub const HOME: &'static str = "icons/home.svg";
 	pub const CHAT: &'static str = "icons/chat.svg";
+	pub const THEME_DARK: &'static str = "icons/theme-dark.svg";
+	pub const THEME_LIGHT: &'static str = "icons/theme-light.svg";
 }
 
 /// Lookup
@@ -29,6 +31,8 @@ const ICONS: &[(&str, &[u8])] = &[
 	(AppIconRegistry::CHEVRON_DOWN, include_bytes!("icons/chevron-down.svg")),
 	(AppIconRegistry::HOME, include_bytes!("icons/home.svg")),
 	(AppIconRegistry::CHAT, include_bytes!("icons/chat.svg")),
+	(AppIconRegistry::THEME_DARK, include_bytes!("icons/theme-dark.svg")),
+	(AppIconRegistry::THEME_LIGHT, include_bytes!("icons/theme-light.svg")),
 ];
 
 // endregion: --- Support

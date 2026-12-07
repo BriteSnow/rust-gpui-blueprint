@@ -20,4 +20,12 @@ impl AppIcon {
 	pub fn chat() -> Svg {
 		svg().path(AppIconRegistry::CHAT)
 	}
+
+	pub fn theme_dark() -> Svg {
+		svg().path(AppIconRegistry::THEME_DARK)
+	}
+
+	pub fn theme_light() -> Svg {
+		svg().path(AppIconRegistry::THEME_LIGHT)
+	}
 }

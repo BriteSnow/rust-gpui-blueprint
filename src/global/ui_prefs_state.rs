@@ -1,5 +1,6 @@
+use crate::theme::{ColorScheme, ThemeColors};
 use gpui::{App, BorrowAppContext as _, Global, Pixels, px};
-use gpui_component::Theme;
+use gpui_component::{Theme, ThemeMode};
 
 const DEFAULT_REM_SIZE: Pixels = px(20.);
 const REM_SIZE_STEP: Pixels = px(4.);
@@ -7,6 +8,7 @@ const MIN_REM_SIZE: Pixels = px(4.);
 
 pub struct UiPrefsState {
 	rem_size: Pixels,
+	color_mode: ThemeMode,
 }
 
 /// Lifecycle
@@ -23,6 +25,10 @@ impl UiPrefsState {
 impl UiPrefsState {
 	pub fn rem_size(app: &App) -> Pixels {
 		app.global::<Self>().rem_size
+	}
+
+	pub fn color_mode(app: &App) -> ThemeMode {
+		app.global::<Self>().color_mode
 	}
 }
 
@@ -41,10 +47,27 @@ impl UiPrefsState {
 	}
 }
 
+/// Color mode adjustments
+impl UiPrefsState {
+	pub fn set_color_mode(app: &mut App, mode: ThemeMode) {
+		app.global_mut::<Self>().color_mode = mode;
+		ThemeColors::set_scheme(app, &ColorScheme::for_mode(mode));
+	}
+
+	pub fn toggle_color_mode(app: &mut App) {
+		let mode = match Self::color_mode(app) {
+			ThemeMode::Dark => ThemeMode::Light,
+			ThemeMode::Light => ThemeMode::Dark,
+		};
+		Self::set_color_mode(app, mode);
+	}
+}
+
 impl Default for UiPrefsState {
 	fn default() -> Self {
 		Self {
 			rem_size: DEFAULT_REM_SIZE,
+			color_mode: ThemeMode::Dark,
 		}
 	}
 }
@@ -68,7 +91,7 @@ impl UiPrefsState {
 	}
 
 	/// Reapplies the rem size used by the component root, including after a theme change.
-	fn apply(app: &mut App) {
+	pub(crate) fn apply(app: &mut App) {
 		let rem_size = Self::rem_size(app);
 		Theme::global_mut(app).font_size = rem_size;
 		app.refresh_windows();

@@ -1,25 +1,17 @@
 use super::minis::{ChatMiniView, HelloMiniView};
-use crate::app::TITLEBAR_H;
-use crate::assets::AppIcon;
+use super::title_view::{MiniApp, TitleView};
 use crate::global::UiPrefsState;
-use crate::theme::Colors;
-use gpui::{
-	App, AppContext, Context, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
-	StatefulInteractiveElement, Styled, Transformation, Window, div, percentage, px,
-};
+use crate::theme::ColorsExt as _;
+use gpui::{App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px};
 
 const BORDER_WIDTH: f32 = 2.;
 const INNER_RADIUS: f32 = 12.;
-const SWITCHER_W: f32 = 120.;
-const SWITCHER_BUTTON_D: f32 = 22.;
 
 pub struct RootView {
-	active_mini: MiniApp,
-	switcher_open: bool,
-
 	// -- Subviews
 	hello: Entity<HelloMiniView>,
 	chat: Entity<ChatMiniView>,
+	title: Entity<TitleView>,
 }
 
 /// Constructor
@@ -28,12 +20,8 @@ impl RootView {
 		// -- Subviews
 		let hello = cx.new(|cx| HelloMiniView::new(win, cx));
 		let chat = cx.new(ChatMiniView::new);
-		Self {
-			active_mini: MiniApp::Chat,
-			switcher_open: false,
-			hello,
-			chat,
-		}
+		let title = cx.new(|_| TitleView::default());
+		Self { hello, chat, title }
 	}
 }
 
@@ -42,8 +30,9 @@ impl Render for RootView {
 	fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let app: &App = cx;
 		win.set_rem_size(UiPrefsState::rem_size(app));
+		let colors = &cx.colors().base;
 
-		let mini = match self.active_mini {
+		let mini = match self.title.read(cx).active_mini() {
 			MiniApp::Hello => self.hello.clone().into_any_element(),
 			MiniApp::Chat => self.chat.clone().into_any_element(),
 		};
@@ -54,8 +43,8 @@ impl Render for RootView {
 			.size_full()
 			.p(px(BORDER_WIDTH))
 			// -- Style
-			.bg(Colors::win_border())
-			.text_color(Colors::txt_primary())
+			.bg(colors.win_border)
+			.text_color(colors.txt_primary)
 			.rounded(px(INNER_RADIUS + BORDER_WIDTH))
 			.text_xl()
 			// -- Content
@@ -64,15 +53,16 @@ impl Render for RootView {
 					// -- Layout
 					.size_full()
 					// -- Style
-					.bg(Colors::win_background())
+					.bg(colors.win_background)
 					.rounded(px(INNER_RADIUS))
 					// -- Content
 					.child(mini),
 			)
-			.child(self.div_titlebar(cx))
+			.child(self.title.clone())
 	}
 }
 
+#[cfg(any())]
 /// Sub Divs
 impl RootView {
 	fn div_titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -87,7 +77,17 @@ impl RootView {
 			// -- Content
 			.child(self.div_titlebar_drag_area())
 			.child(self.div_switcher(cx))
-			.child(self.div_titlebar_drag_area())
+			.child(
+				div()
+					// -- Layout
+					.flex_1()
+					.flex()
+					.items_start()
+					.pr(px(6.))
+					// -- Content
+					.child(self.div_titlebar_drag_area())
+					.child(self.div_theme_toggle(cx)),
+			)
 	}
 
 	fn div_titlebar_drag_area(&self) -> impl IntoElement {
@@ -97,6 +97,35 @@ impl RootView {
 			.h(px(TITLEBAR_H))
 			// -- Behavior
 			.on_mouse_down(MouseButton::Left, |_event, win, _app| win.start_window_move())
+	}
+
+	fn div_theme_toggle(&self, cx: &Context<Self>) -> impl IntoElement {
+		let colors = &cx.colors().base;
+		let icon = match UiPrefsState::color_mode(cx) {
+			ThemeMode::Dark => AppIcon::theme_dark(),
+			ThemeMode::Light => AppIcon::theme_light(),
+		};
+		let hover_background = colors.bkg_hover;
+
+		div()
+			// -- Identity
+			.id("theme-toggle")
+			// -- Layout
+			.mt(px(4.))
+			.size(px(TITLEBAR_BUTTON_D))
+			.flex_none()
+			.flex()
+			.items_center()
+			.justify_center()
+			// -- Style
+			.bg(colors.bkg_switcher)
+			.rounded_full()
+			.cursor_pointer()
+			// -- Content
+			.child(icon.size(px(12.)).text_color(colors.ico_default))
+			// -- Behavior
+			.hover(move |style| style.bg(hover_background))
+			.on_click(|_event, _win, app| UiPrefsState::toggle_color_mode(app))
 	}
 
 	fn div_switcher(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -122,7 +151,8 @@ impl RootView {
 	}
 
 	fn div_switcher_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-		let icon = AppIcon::chevron_down().size(px(12.)).text_color(Colors::ico_default());
+		let colors = &cx.colors().base;
+		let icon = AppIcon::chevron_down().size(px(12.)).text_color(colors.ico_default);
 		let icon = if self.switcher_open {
 			icon.with_transformation(Transformation::rotate(percentage(0.5)))
 		} else {
@@ -133,13 +163,13 @@ impl RootView {
 			// -- Identity
 			.id("mini-switcher")
 			// -- Layout
-			.w(px(SWITCHER_BUTTON_D))
-			.h(px(SWITCHER_BUTTON_D))
+			.w(px(TITLEBAR_BUTTON_D))
+			.h(px(TITLEBAR_BUTTON_D))
 			.flex()
 			.items_center()
 			.justify_center()
 			// -- Style
-			.bg(Colors::bkg_switcher())
+			.bg(colors.bkg_switcher)
 			.rounded_full()
 			.cursor_pointer()
 			// -- Content
@@ -152,6 +182,8 @@ impl RootView {
 	}
 
 	fn div_mini_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let background = cx.colors().base.bkg_switcher;
+
 		div()
 			// -- Layout
 			.w_full()
@@ -160,7 +192,7 @@ impl RootView {
 			.flex_col()
 			.gap(px(2.))
 			// -- Style
-			.bg(Colors::bkg_switcher())
+			.bg(background)
 			.rounded(px(6.))
 			// -- Content
 			.child(self.div_mini_option("Hello", MiniApp::Hello, cx))
@@ -168,10 +200,21 @@ impl RootView {
 	}
 
 	fn div_mini_option(&self, label: &'static str, mini: MiniApp, cx: &mut Context<Self>) -> impl IntoElement {
+		let colors = &cx.colors().base;
 		let (background, hover_background, text_color, icon_color) = if self.active_mini == mini {
-			(Colors::bkg_selected(), Colors::bkg_selected_hover(), Colors::txt_selected(), Colors::ico_active())
+			(
+				colors.bkg_selected,
+				colors.bkg_selected_hover,
+				colors.txt_selected,
+				colors.ico_active,
+			)
 		} else {
-			(Colors::bkg_switcher(), Colors::bkg_hover(), Colors::txt_switcher_inactive(), Colors::ico_default())
+			(
+				colors.bkg_switcher,
+				colors.bkg_hover,
+				colors.txt_switcher_inactive,
+				colors.ico_default,
+			)
 		};
 		let icon = match mini {
 			MiniApp::Hello => AppIcon::home(),
@@ -213,6 +256,7 @@ impl RootView {
 
 // region:    --- Support
 
+#[cfg(any())]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MiniApp {
 	Hello,

@@ -20,7 +20,7 @@ debug = false
 
 [dependencies]
 # -- Async
-## Note: used by gpui, not no need to have tokio::main
+## Note: used by gpui, but not used yet by this crate
 # tokio = { version = "1", features = ["full"] }
 # -- GPUI
 gpui-pre = "=0.3.15"

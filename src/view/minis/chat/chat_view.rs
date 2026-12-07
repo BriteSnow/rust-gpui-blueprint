@@ -1,5 +1,5 @@
 use super::chat_mini_state::ChatMiniState;
-use crate::theme::Colors;
+use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
@@ -35,16 +35,16 @@ impl Render for ChatView {
 			.pb(px(18.))
 			.gap(px(12.))
 			// -- Style
-			.bg(Colors::bkg_chat())
+			.bg(cx.colors().chat.bkg)
 			// -- Content
-			.child(self.div_messages(messages))
-			.child(self.div_composer())
+			.child(self.div_messages(messages, cx))
+			.child(self.div_composer(cx))
 	}
 }
 
 /// Sub Divs
 impl ChatView {
-	fn div_messages(&self, messages: &[&'static str]) -> impl IntoElement {
+	fn div_messages(&self, messages: &[&'static str], cx: &Context<Self>) -> impl IntoElement {
 		div()
 			// -- Identity
 			.id("chat-messages")
@@ -62,15 +62,16 @@ impl ChatView {
 				messages
 					.iter()
 					.enumerate()
-					.map(|(index, message)| self.div_message(message, index % 2 == 0)),
+					.map(|(index, message)| self.div_message(message, index % 2 == 0, cx)),
 			)
 	}
 
-	fn div_message(&self, message: &'static str, outgoing: bool) -> impl IntoElement {
+	fn div_message(&self, message: &'static str, outgoing: bool, cx: &Context<Self>) -> impl IntoElement {
+		let colors = &cx.colors().chat;
 		let (background, text) = if outgoing {
-			(Colors::bkg_chat_outgoing(), Colors::txt_chat_outgoing())
+			(colors.bkg_outgoing, colors.txt_outgoing)
 		} else {
-			(Colors::bkg_chat_incoming(), Colors::txt_chat_incoming())
+			(colors.bkg_incoming, colors.txt_incoming)
 		};
 
 		div()
@@ -89,7 +90,9 @@ impl ChatView {
 			.child(message)
 	}
 
-	fn div_composer(&self) -> impl IntoElement {
+	fn div_composer(&self, cx: &Context<Self>) -> impl IntoElement {
+		let colors = &cx.colors().chat;
+
 		div()
 			// -- Layout
 			.flex_none()
@@ -100,11 +103,11 @@ impl ChatView {
 			.gap(px(8.))
 			.px(px(12.))
 			// -- Style
-			.bg(Colors::bkg_chat_composer())
+			.bg(colors.bkg_composer)
 			.border_1()
-			.border_color(Colors::bdr_chat_composer())
+			.border_color(colors.bdr_composer)
 			.rounded(px(12.))
-			.text_color(Colors::txt_chat_composer_placeholder())
+			.text_color(colors.txt_composer_placeholder)
 			// -- Content
 			.child(
 				div()
@@ -122,7 +125,7 @@ impl ChatView {
 					.flex_none()
 					// -- Style
 					.rounded_full()
-					.bg(Colors::bkg_chat_send()),
+					.bg(colors.bkg_send),
 			)
 	}
 }

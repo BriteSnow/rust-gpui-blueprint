@@ -2,6 +2,6 @@
 
 mod colors;
 
-pub use colors::Colors;
+pub use colors::{ColorScheme, ColorsExt, ThemeColors};
 
 // endregion: --- Modules

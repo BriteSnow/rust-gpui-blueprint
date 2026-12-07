@@ -30,7 +30,13 @@ mod tests {
 	#[test]
 	fn test_assets_load_app_icons_ok() -> Result<()> {
 		// -- Setup & Fixtures
-		let paths = ["icons/chevron-down.svg", "icons/home.svg", "icons/chat.svg"];
+		let paths = [
+			"icons/chevron-down.svg",
+			"icons/home.svg",
+			"icons/chat.svg",
+			"icons/theme-dark.svg",
+			"icons/theme-light.svg",
+		];
 
 		// -- Exec & Check
 		for path in paths {

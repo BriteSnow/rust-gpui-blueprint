@@ -10,11 +10,9 @@ mod theme;
 mod view;
 mod win;
 
-pub use error::{Error, Result};
-
 // endregion: --- Modules
-
 use app::run_app;
+pub use error::{Error, Result};
 
 fn main() {
 	run_app();

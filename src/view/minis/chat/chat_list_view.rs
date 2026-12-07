@@ -1,8 +1,8 @@
 use super::chat_mini_state::{ChatId, ChatMiniState, ChatRecord};
-use crate::theme::Colors;
+use crate::theme::ColorsExt as _;
 use gpui::{
-	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
-	StatefulInteractiveElement, Styled, Window, div, px, relative,
+	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
+	Styled, Window, div, px, relative,
 };
 
 pub struct ChatListView {
@@ -40,7 +40,7 @@ impl Render for ChatListView {
 			.px(px(16.))
 			.pt(px(56.))
 			// -- Style
-			.bg(Colors::bkg_chat_sidebar())
+			.bg(cx.colors().side_bar.bkg)
 			// -- Content
 			.children(
 				state
@@ -55,10 +55,11 @@ impl Render for ChatListView {
 impl ChatListView {
 	fn div_chat_row(&self, chat: &ChatRecord, active: bool, cx: &Context<Self>) -> impl IntoElement {
 		let id = chat.id;
+		let colors = &cx.colors().side_bar;
 		let (background, text) = if active {
-			(Colors::bkg_chat_selected_row(), Colors::txt_chat_selected_row())
+			(colors.bkg_selected_row, colors.txt_selected_row)
 		} else {
-			(Colors::bkg_chat_sidebar(), Colors::txt_chat_row())
+			(colors.bkg, colors.txt_row)
 		};
 
 		div()
