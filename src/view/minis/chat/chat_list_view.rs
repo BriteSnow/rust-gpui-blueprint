@@ -1,5 +1,5 @@
 use super::chat_mini_state::{ChatId, ChatMiniState, ChatRecord};
-use crate::support::color::oklch;
+use crate::theme::Colors;
 use gpui::{
 	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
 	StatefulInteractiveElement, Styled, Window, div, px, relative,
@@ -40,7 +40,7 @@ impl Render for ChatListView {
 			.px(px(16.))
 			.pt(px(56.))
 			// -- Style
-			.bg(oklch(0.22, 0.012, 250.))
+			.bg(Colors::bkg_chat_sidebar())
 			// -- Content
 			.children(
 				state
@@ -56,9 +56,9 @@ impl ChatListView {
 	fn div_chat_row(&self, chat: &ChatRecord, active: bool, cx: &Context<Self>) -> impl IntoElement {
 		let id = chat.id;
 		let (background, text) = if active {
-			(oklch(0.37, 0.047, 160.), oklch(0.92, 0.026, 158.))
+			(Colors::bkg_chat_selected_row(), Colors::txt_chat_selected_row())
 		} else {
-			(oklch(0.22, 0.012, 250.), oklch(0.72, 0.021, 250.))
+			(Colors::bkg_chat_sidebar(), Colors::txt_chat_row())
 		};
 
 		div()

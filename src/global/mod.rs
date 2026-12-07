@@ -1,7 +1,7 @@
 // region:    --- Modules
 
-mod theme_state;
+mod ui_prefs_state;
 
-pub use theme_state::ThemeState;
+pub use ui_prefs_state::UiPrefsState;
 
 // endregion: --- Modules

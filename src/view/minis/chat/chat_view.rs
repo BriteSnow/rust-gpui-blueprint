@@ -1,5 +1,5 @@
 use super::chat_mini_state::ChatMiniState;
-use crate::support::color::oklch;
+use crate::theme::Colors;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	Context, Entity, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
@@ -35,7 +35,7 @@ impl Render for ChatView {
 			.pb(px(18.))
 			.gap(px(12.))
 			// -- Style
-			.bg(oklch(0.25, 0.014, 250.))
+			.bg(Colors::bkg_chat())
 			// -- Content
 			.child(self.div_messages(messages))
 			.child(self.div_composer())
@@ -68,9 +68,9 @@ impl ChatView {
 
 	fn div_message(&self, message: &'static str, outgoing: bool) -> impl IntoElement {
 		let (background, text) = if outgoing {
-			(oklch(0.39, 0.028, 251.), oklch(0.92, 0.014, 250.))
+			(Colors::bkg_chat_outgoing(), Colors::txt_chat_outgoing())
 		} else {
-			(oklch(0.31, 0.015, 252.), oklch(0.81, 0.022, 250.))
+			(Colors::bkg_chat_incoming(), Colors::txt_chat_incoming())
 		};
 
 		div()
@@ -100,11 +100,11 @@ impl ChatView {
 			.gap(px(8.))
 			.px(px(12.))
 			// -- Style
-			.bg(oklch(0.20, 0.012, 250.))
+			.bg(Colors::bkg_chat_composer())
 			.border_1()
-			.border_color(oklch(0.38, 0.018, 250.))
+			.border_color(Colors::bdr_chat_composer())
 			.rounded(px(12.))
-			.text_color(oklch(0.65, 0.020, 250.))
+			.text_color(Colors::txt_chat_composer_placeholder())
 			// -- Content
 			.child(
 				div()
@@ -122,7 +122,7 @@ impl ChatView {
 					.flex_none()
 					// -- Style
 					.rounded_full()
-					.bg(oklch(0.80, 0.15, 148.)),
+					.bg(Colors::bkg_chat_send()),
 			)
 	}
 }

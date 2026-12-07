@@ -1,21 +1,23 @@
 use crate::action::bind_zoom_shortcuts;
-use crate::global::ThemeState;
+use crate::assets::AppAssets;
+use crate::global::UiPrefsState;
 use crate::view::RootView;
 use crate::win;
 use gpui::{App, AppContext, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
+// use gpui_component_assets::Assets;
 
 const INITIAL_WINDOW: (f32, f32) = (640., 380.); // (width, height)
 pub const TITLEBAR_H: f32 = 36.;
 const TRAFFIC_LIGHT_H: f32 = 14.;
 
 pub fn run_app() {
-	gpui_platform::application().run(start_app);
+	gpui_platform::application().with_assets(AppAssets).run(start_app);
 }
 
 fn start_app(app: &mut App) {
 	// -- App Setup
 	gpui_component::init(app);
-	app.set_global(ThemeState::default());
+	UiPrefsState::init(app);
 	bind_zoom_shortcuts(app);
 
 	// -- Window Options

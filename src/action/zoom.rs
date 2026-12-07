@@ -1,4 +1,4 @@
-use crate::global::ThemeState;
+use crate::global::UiPrefsState;
 use gpui::{App, KeyBinding, actions};
 
 actions!(zoom, [ZoomIn, ZoomOut, ZoomReset]);
@@ -14,18 +14,15 @@ pub fn bind_zoom_shortcuts(app: &mut App) {
 	]);
 
 	// -- Action Handlers
-	app.on_action(zoom_handler::<ZoomIn>(ThemeState::zoom_in));
-	app.on_action(zoom_handler::<ZoomOut>(ThemeState::zoom_out));
-	app.on_action(zoom_handler::<ZoomReset>(ThemeState::zoom_reset));
+	app.on_action(zoom_handler::<ZoomIn>(UiPrefsState::zoom_in));
+	app.on_action(zoom_handler::<ZoomOut>(UiPrefsState::zoom_out));
+	app.on_action(zoom_handler::<ZoomReset>(UiPrefsState::reset_zoom));
 }
 
 // region:    --- Support
 
-fn zoom_handler<A>(update: fn(&mut ThemeState)) -> impl Fn(&A, &mut App) + 'static {
-	move |_, app| {
-		update(app.global_mut::<ThemeState>());
-		app.refresh_windows();
-	}
+fn zoom_handler<A>(update: fn(&mut App)) -> impl Fn(&A, &mut App) + 'static {
+	move |_, app| update(app)
 }
 
 // endregion: --- Support

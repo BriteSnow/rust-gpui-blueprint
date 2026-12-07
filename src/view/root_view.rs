@@ -1,15 +1,16 @@
 use super::minis::{ChatMiniView, HelloMiniView};
 use crate::app::TITLEBAR_H;
-use crate::global::ThemeState;
-use crate::support::color::oklch;
+use crate::assets::AppIcon;
+use crate::global::UiPrefsState;
+use crate::theme::Colors;
 use gpui::{
 	App, AppContext, Context, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
-	StatefulInteractiveElement, Styled, Window, div, px,
+	StatefulInteractiveElement, Styled, Transformation, Window, div, percentage, px,
 };
 
 const BORDER_WIDTH: f32 = 2.;
 const INNER_RADIUS: f32 = 12.;
-const SWITCHER_W: f32 = 76.;
+const SWITCHER_W: f32 = 120.;
 const SWITCHER_BUTTON_D: f32 = 22.;
 
 pub struct RootView {
@@ -40,7 +41,7 @@ impl RootView {
 impl Render for RootView {
 	fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let app: &App = cx;
-		win.set_rem_size(app.global::<ThemeState>().rem_size());
+		win.set_rem_size(UiPrefsState::rem_size(app));
 
 		let mini = match self.active_mini {
 			MiniApp::Hello => self.hello.clone().into_any_element(),
@@ -53,8 +54,8 @@ impl Render for RootView {
 			.size_full()
 			.p(px(BORDER_WIDTH))
 			// -- Style
-			.bg(oklch(0.13, 0., 0.))
-			.text_color(oklch(0.95, 0.015, 200.))
+			.bg(Colors::win_border())
+			.text_color(Colors::txt_primary())
 			.rounded(px(INNER_RADIUS + BORDER_WIDTH))
 			.text_xl()
 			// -- Content
@@ -63,7 +64,7 @@ impl Render for RootView {
 					// -- Layout
 					.size_full()
 					// -- Style
-					.bg(oklch(0.22, 0.025, 255.))
+					.bg(Colors::win_background())
 					.rounded(px(INNER_RADIUS))
 					// -- Content
 					.child(mini),
@@ -121,6 +122,13 @@ impl RootView {
 	}
 
 	fn div_switcher_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+		let icon = AppIcon::chevron_down().size(px(12.)).text_color(Colors::ico_default());
+		let icon = if self.switcher_open {
+			icon.with_transformation(Transformation::rotate(percentage(0.5)))
+		} else {
+			icon
+		};
+
 		div()
 			// -- Identity
 			.id("mini-switcher")
@@ -131,14 +139,11 @@ impl RootView {
 			.items_center()
 			.justify_center()
 			// -- Style
-			.bg(oklch(0.10, 0., 0.))
+			.bg(Colors::bkg_switcher())
 			.rounded_full()
-			.text_size(px(12.))
-			.line_height(px(16.))
-			.font_weight(gpui::FontWeight::BOLD)
 			.cursor_pointer()
 			// -- Content
-			.child("V")
+			.child(icon)
 			// -- Behavior
 			.on_click(cx.listener(|this, _event, _win, cx| {
 				this.switcher_open = !this.switcher_open;
@@ -150,11 +155,12 @@ impl RootView {
 		div()
 			// -- Layout
 			.w_full()
-			.p(px(4.))
+			.p(px(6.))
 			.flex()
 			.flex_col()
+			.gap(px(2.))
 			// -- Style
-			.bg(oklch(0.10, 0., 0.))
+			.bg(Colors::bkg_switcher())
 			.rounded(px(6.))
 			// -- Content
 			.child(self.div_mini_option("Hello", MiniApp::Hello, cx))
@@ -162,27 +168,41 @@ impl RootView {
 	}
 
 	fn div_mini_option(&self, label: &'static str, mini: MiniApp, cx: &mut Context<Self>) -> impl IntoElement {
-		let color = if self.active_mini == mini {
-			oklch(0.95, 0.015, 200.)
+		let (background, hover_background, text_color, icon_color) = if self.active_mini == mini {
+			(Colors::bkg_selected(), Colors::bkg_selected_hover(), Colors::txt_selected(), Colors::ico_active())
 		} else {
-			oklch(0.65, 0., 0.)
+			(Colors::bkg_switcher(), Colors::bkg_hover(), Colors::txt_switcher_inactive(), Colors::ico_default())
 		};
+		let icon = match mini {
+			MiniApp::Hello => AppIcon::home(),
+			MiniApp::Chat => AppIcon::chat(),
+		}
+		.size(px(16.))
+		.flex_none()
+		.text_color(icon_color);
 
 		div()
 			// -- Identity
 			.id(label)
 			// -- Layout
-			.px(px(6.))
-			.py(px(3.))
+			.flex()
+			.items_center()
+			.gap(px(8.))
+			.px(px(10.))
+			.py(px(7.))
 			// -- Style
-			.text_color(color)
+			.bg(background)
+			.rounded(px(4.))
+			.text_color(text_color)
 			.text_size(px(16.))
 			.line_height(px(20.))
 			.font_weight(gpui::FontWeight::BOLD)
 			.cursor_pointer()
 			// -- Content
+			.child(icon)
 			.child(label)
 			// -- Behavior
+			.hover(move |style| style.bg(hover_background))
 			.on_click(cx.listener(move |this, _event, _win, cx| {
 				this.active_mini = mini;
 				this.switcher_open = false;

@@ -1,4 +1,4 @@
-use crate::support::color::oklch;
+use crate::theme::Colors;
 use gpui::{
 	AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement, Render,
 	StatefulInteractiveElement as _, Styled, Window, div, px, rems,
@@ -44,7 +44,7 @@ impl Render for HelloMiniView {
 			.px_4()
 			.overflow_y_scroll()
 			// -- Style
-			.bg(oklch(0.22, 0.025, 255.))
+			.bg(Colors::win_background())
 			// .rounded_b(px(INNER_RADIUS))
 			// -- Content
 			.child(self.div_home_spacer())
