@@ -15,7 +15,7 @@ struct DemoMessage {
 // endregion: --- Types
 
 /// Seeds the demo conversations. Call once per fresh demo database.
-pub fn dev_seed_db(mm: &ModelManager) -> Result<()> {
+pub async fn dev_seed_db(mm: &ModelManager) -> Result<()> {
 	for chat in DEMO_CHATS {
 		let chat_id = ChatBmc::create(
 			mm,
@@ -23,7 +23,8 @@ pub fn dev_seed_db(mm: &ModelManager) -> Result<()> {
 				title: chat.title.into(),
 				description: None,
 			},
-		)?;
+		)
+		.await?;
 
 		for message in chat.messages {
 			MessageBmc::create(
@@ -33,7 +34,8 @@ pub fn dev_seed_db(mm: &ModelManager) -> Result<()> {
 					author: message.author,
 					content: message.content.into(),
 				},
-			)?;
+			)
+			.await?;
 		}
 	}
 
@@ -48,7 +50,7 @@ const DEMO_CHATS: &[DemoChat] = &[
 		messages: &[
 			DemoMessage {
 				author: Author::User,
-				content: "How does the new layout look ???",
+				content: "How does the new layout look?",
 			},
 			DemoMessage {
 				author: Author::Ai,
@@ -110,15 +112,16 @@ mod tests {
 	type Result<T> = core::result::Result<T, Box<dyn std::error::Error>>; // For tests.
 
 	use super::*;
+	use tokio::runtime::Handle;
 
-	#[test]
-	fn test_store_dev_seed_db_sidebar_order() -> Result<()> {
+	#[tokio::test]
+	async fn test_store_dev_seed_db_sidebar_order() -> Result<()> {
 		// -- Setup & Fixtures
-		let mm = ModelManager::new()?;
+		let mm = ModelManager::new(Handle::current()).await?;
 
 		// -- Exec
-		dev_seed_db(&mm)?;
-		let chats = ChatBmc::list(&mm, None)?;
+		dev_seed_db(&mm).await?;
+		let chats = ChatBmc::list(&mm, None).await?;
 
 		// -- Check
 		let titles: Vec<&str> = chats.iter().map(|chat| chat.title.as_str()).collect();
@@ -128,10 +131,10 @@ mod tests {
 		Ok(())
 	}
 
-	#[test]
-	fn test_store_dev_seed_db_message_fixtures() -> Result<()> {
+	#[tokio::test]
+	async fn test_store_dev_seed_db_message_fixtures() -> Result<()> {
 		// -- Setup & Fixtures
-		let mm = ModelManager::new()?;
+		let mm = ModelManager::new(Handle::current()).await?;
 		let design_review = [
 			(Author::User, "How does the new layout look?"),
 			(
@@ -163,14 +166,14 @@ mod tests {
 		];
 
 		// -- Exec
-		dev_seed_db(&mm)?;
-		let chats = ChatBmc::list(&mm, None)?;
+		dev_seed_db(&mm).await?;
+		let chats = ChatBmc::list(&mm, None).await?;
 
 		// -- Check
 		assert_eq!(chats.len(), expected.len());
 		for (chat, (title, expected_messages)) in chats.iter().zip(expected) {
 			assert_eq!(chat.title, title);
-			let messages = MessageBmc::list_for_chat(&mm, chat.id, None)?;
+			let messages = MessageBmc::list_for_chat(&mm, chat.id, None).await?;
 			let actual: Vec<(Author, &str)> = messages
 				.iter()
 				.map(|message| (message.author, message.content.as_str()))

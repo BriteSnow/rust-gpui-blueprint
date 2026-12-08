@@ -1,7 +1,6 @@
 	type Result<T> = core::result::Result<T, Box<dyn std::error::Error>>;
 
 	use super::*;
-	use crate::support::color::oklch;
 	use gpui::Hsla;
 	use palette::{FromColor, Hsl, Srgb};
 
@@ -37,7 +36,7 @@
 
 		// -- Check
 		assert_eq!(colors.base.win_background, scheme.chrome.s050());
-		assert_eq!(colors.chat.bkg, oklch(1., 0., 0.));
+		assert_eq!(colors.chat.bkg, scheme.slate.s100());
 		assert_eq!(colors.side_bar.bkg, scheme.slate.s150());
 		assert_eq!(colors.chat.bkg_incoming, scheme.slate.s200());
 		assert_eq!(colors.chat.bkg_send, scheme.prime.s500());

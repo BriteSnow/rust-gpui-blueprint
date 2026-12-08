@@ -1,4 +1,5 @@
-use super::chat_mini_state::ChatMiniState;
+use super::chat_mini_state::{ChatMiniState, PaneStatus};
+use crate::model::{Author, Message};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -21,7 +22,7 @@ impl ChatView {
 /// Rendering
 impl Render for ChatView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let messages = self.state.read(cx).active_messages();
+		let state = self.state.read(cx);
 
 		div()
 			// -- Layout
@@ -37,14 +38,14 @@ impl Render for ChatView {
 			// -- Style
 			.bg(cx.colors().chat.bkg)
 			// -- Content
-			.child(self.div_messages(messages, cx))
+			.child(self.div_messages(state, cx))
 			.child(self.div_composer(cx))
 	}
 }
 
 /// Sub Divs
 impl ChatView {
-	fn div_messages(&self, messages: &[&'static str], cx: &Context<Self>) -> impl IntoElement {
+	fn div_messages(&self, state: &ChatMiniState, cx: &Context<Self>) -> impl IntoElement {
 		div()
 			// -- Identity
 			.id("chat-messages")
@@ -58,15 +59,53 @@ impl ChatView {
 			// -- Style
 			.overflow_y_scroll()
 			// -- Content
+			.children(self.div_status(state, cx))
 			.children(
-				messages
+				state
+					.active_messages()
 					.iter()
-					.enumerate()
-					.map(|(index, message)| self.div_message(message, index % 2 == 0, cx)),
+					.map(|message| self.div_message(message, cx)),
 			)
 	}
 
-	fn div_message(&self, message: &'static str, outgoing: bool, cx: &Context<Self>) -> impl IntoElement {
+	fn div_status(&self, state: &ChatMiniState, cx: &Context<Self>) -> Option<impl IntoElement> {
+		let (label, can_retry) = match state.messages_status() {
+			PaneStatus::Loading => ("Loading messages...".into(), false),
+			PaneStatus::Ready if state.active_chat_id().is_none() => ("No chat selected.".into(), false),
+			PaneStatus::Ready if state.active_messages().is_empty() => ("No messages yet.".into(), false),
+			PaneStatus::Ready => return None,
+			PaneStatus::Failed(error) => (format!("Could not load messages: {error}"), true),
+		};
+
+		Some(
+			div()
+				// -- Layout
+				.flex_none()
+				.flex()
+				.flex_col()
+				.gap(px(4.))
+				// -- Content
+				.child(label)
+				.when(can_retry, |el| {
+					el.child(
+						div()
+							// -- Identity
+							.id("retry-messages")
+							// -- Style
+							.cursor_pointer()
+							// -- Content
+							.child("Retry")
+							// -- Behavior
+							.on_click(cx.listener(|this, _, _, cx| {
+								this.state.update(cx, |state, cx| state.reload_messages(cx));
+							})),
+					)
+				}),
+		)
+	}
+
+	fn div_message(&self, message: &Message, cx: &Context<Self>) -> impl IntoElement {
+		let outgoing = message.author == Author::User;
 		let colors = &cx.colors().chat;
 		let (background, text) = if outgoing {
 			(colors.bkg_outgoing, colors.txt_outgoing)
@@ -87,7 +126,7 @@ impl ChatView {
 			.rounded(px(14.))
 			.text_color(text)
 			// -- Content
-			.child(message)
+			.child(message.content.clone())
 	}
 
 	fn div_composer(&self, cx: &Context<Self>) -> impl IntoElement {

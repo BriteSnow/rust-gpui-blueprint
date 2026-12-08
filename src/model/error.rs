@@ -19,6 +19,9 @@ pub enum Error {
 
 	#[from]
 	TryFromInt(std::num::TryFromIntError),
+
+	#[from]
+	TaskJoin(tokio::task::JoinError),
 }
 
 // region:    --- Froms

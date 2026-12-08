@@ -1,5 +1,6 @@
 use super::minis::{ChatMiniView, HelloMiniView};
 use super::title_view::{MiniApp, TitleView};
+use crate::fmc::FmcRegistry;
 use crate::global::UiPrefsState;
 use crate::theme::ColorsExt as _;
 use gpui::{App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div, px};
@@ -16,10 +17,10 @@ pub struct RootView {
 
 /// Constructor
 impl RootView {
-	pub fn new(win: &mut Window, cx: &mut Context<Self>) -> Self {
+	pub fn new(fmcs: FmcRegistry, win: &mut Window, cx: &mut Context<Self>) -> Self {
 		// -- Subviews
 		let hello = cx.new(|cx| HelloMiniView::new(win, cx));
-		let chat = cx.new(ChatMiniView::new);
+		let chat = cx.new(|cx| ChatMiniView::new(fmcs, cx));
 		let title = cx.new(|_| TitleView::default());
 		Self { hello, chat, title }
 	}

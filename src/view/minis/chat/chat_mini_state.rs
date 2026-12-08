@@ -1,87 +1,197 @@
+use crate::fmc::{ChatFmc, MessageEvent, MessageFmc};
+use crate::model::{Chat, Id, Message, Result};
+use gpui::{Context, Entity, Subscription};
+
 pub(super) struct ChatMiniState {
-	active_chat_id: ChatId,
-	chats: Vec<ChatRecord>,
+	chat_fmc: Entity<ChatFmc>,
+	message_fmc: Entity<MessageFmc>,
+	active_chat_id: Option<Id>,
+	chats: Query<Chat>,
+	messages: Query<Message>,
+	_chat_subscription: Subscription,
+	_message_subscription: Subscription,
 }
 
-pub(super) type ChatId = &'static str;
-
-pub(super) struct ChatRecord {
-	pub(super) id: ChatId,
-	pub(super) title: &'static str,
-	messages: &'static [&'static str],
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) enum PaneStatus {
+	Loading,
+	#[default]
+	Ready,
+	Failed(String),
 }
 
 /// Sample conversations
-impl Default for ChatMiniState {
-	fn default() -> Self {
-		Self {
-			active_chat_id: "design-review",
-			chats: vec![
-				ChatRecord {
-					id: "design-review",
-					title: "Design review",
-					messages: &[
-						"How does the new layout look?",
-						"The sidebar and message pane feel balanced. Let's keep the composer at the bottom so it stays easy to find.",
-						"Agreed. Let's go with that.",
-					],
-				},
-				ChatRecord {
-					id: "project-notes",
-					title: "Project notes",
-					messages: &[
-						"Can we keep the project decisions in one place?",
-						"Yes. I'll add a short summary after each review.",
-					],
-				},
-				ChatRecord {
-					id: "ideas",
-					title: "Ideas",
-					messages: &[
-						"What if we let people pin their favorite chats?",
-						"Let's sketch how that would look in the sidebar.",
-					],
-				},
-				ChatRecord {
-					id: "weekly-sync",
-					title: "Weekly sync",
-					messages: &[
-						"What's on the agenda for this week?",
-						"Let's review the open tasks and agree on Friday's priorities.",
-					],
-				},
-			],
-		}
+impl ChatMiniState {
+	pub(super) fn new(chat_fmc: Entity<ChatFmc>, message_fmc: Entity<MessageFmc>, cx: &mut Context<Self>) -> Self {
+		let chat_subscription = cx.subscribe(&chat_fmc, |this, _, _, cx| {
+			this.reload_chats(cx);
+		});
+		let message_subscription = cx.subscribe(&message_fmc, |this, _, event: &MessageEvent, cx| {
+			if this.active_chat_id.is_some_and(|id| event.is_for_chat(id)) {
+				this.reload_messages(cx);
+			}
+		});
+		let mut state = Self {
+			chat_fmc,
+			message_fmc,
+			active_chat_id: None,
+			chats: Query::default(),
+			messages: Query::default(),
+			_chat_subscription: chat_subscription,
+			_message_subscription: message_subscription,
+		};
+		state.reload_chats(cx);
+		state
 	}
 }
 
 /// Accessors
 impl ChatMiniState {
-	pub(super) fn active_chat_id(&self) -> ChatId {
+	pub(super) fn active_chat_id(&self) -> Option<Id> {
 		self.active_chat_id
 	}
 
-	pub(super) fn chats(&self) -> &[ChatRecord] {
-		&self.chats
+	pub(super) fn chats(&self) -> &[Chat] {
+		&self.chats.rows
 	}
 
-	pub(super) fn active_messages(&self) -> &'static [&'static str] {
-		self.chats
-			.iter()
-			.find(|chat| chat.id == self.active_chat_id)
-			.map_or(&[], |chat| chat.messages)
+	pub(super) fn chats_status(&self) -> &PaneStatus {
+		&self.chats.status
+	}
+
+	pub(super) fn active_messages(&self) -> &[Message] {
+		&self.messages.rows
+	}
+
+	pub(super) fn messages_status(&self) -> &PaneStatus {
+		&self.messages.status
 	}
 }
 
 /// Selection
 impl ChatMiniState {
 	/// Returns whether the active chat changed.
-	pub(super) fn select_chat(&mut self, id: ChatId) -> bool {
-		if self.active_chat_id == id || !self.chats.iter().any(|chat| chat.id == id) {
+	pub(super) fn select_chat(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
+		if self.active_chat_id == Some(id) || !self.chats.rows.iter().any(|chat| chat.id == id) {
 			return false;
 		}
 
-		self.active_chat_id = id;
+		self.set_active_chat(Some(id), cx);
 		true
 	}
 }
+
+/// Queries
+impl ChatMiniState {
+	pub(super) fn reload_chats(&mut self, cx: &mut Context<Self>) {
+		let generation = self.chats.begin();
+		let task = self.chat_fmc.read(cx).list(None, cx);
+		cx.notify();
+
+		cx.spawn(async move |this, cx| {
+			let result = task.await;
+			let _ = this.update(cx, |state, cx| {
+				if !state.chats.finish(generation, result) {
+					return;
+				}
+
+				if state.chats.status == PaneStatus::Ready {
+					let active_chat_id = state
+						.active_chat_id
+						.filter(|id| state.chats.rows.iter().any(|chat| chat.id == *id))
+						.or_else(|| state.chats.rows.first().map(|chat| chat.id));
+					if active_chat_id != state.active_chat_id {
+						state.set_active_chat(active_chat_id, cx);
+						return;
+					}
+				}
+
+				cx.notify();
+			});
+		})
+		.detach();
+	}
+
+	pub(super) fn reload_messages(&mut self, cx: &mut Context<Self>) {
+		let Some(chat_id) = self.active_chat_id else {
+			return;
+		};
+
+		let generation = self.messages.begin();
+		let task = self.message_fmc.read(cx).list_for_chat(chat_id, None, cx);
+		cx.notify();
+
+		cx.spawn(async move |this, cx| {
+			let result = task.await;
+			let _ = this.update(cx, |state, cx| {
+				if state.messages.finish(generation, result) {
+					cx.notify();
+				}
+			});
+		})
+		.detach();
+	}
+}
+
+// region:    --- Support
+
+/// Selection changes and request invalidation
+impl ChatMiniState {
+	fn set_active_chat(&mut self, id: Option<Id>, cx: &mut Context<Self>) {
+		self.active_chat_id = id;
+		self.messages.rows.clear();
+
+		if id.is_some() {
+			self.reload_messages(cx);
+		} else {
+			self.messages.generation += 1;
+			self.messages.status = PaneStatus::Ready;
+			cx.notify();
+		}
+	}
+}
+
+struct Query<T> {
+	rows: Vec<T>,
+	status: PaneStatus,
+	generation: u64,
+}
+
+/// Initial query state
+impl<T> Default for Query<T> {
+	fn default() -> Self {
+		Self {
+			rows: Vec::new(),
+			status: PaneStatus::Ready,
+			generation: 0,
+		}
+	}
+}
+
+/// Request lifecycle
+impl<T> Query<T> {
+	fn begin(&mut self) -> u64 {
+		self.generation += 1;
+		self.status = PaneStatus::Loading;
+		self.generation
+	}
+
+	fn finish(&mut self, generation: u64, result: Result<Vec<T>>) -> bool {
+		if generation != self.generation {
+			return false;
+		}
+
+		self.status = match result {
+			Ok(rows) => {
+				self.rows = rows;
+				PaneStatus::Ready
+			}
+			Err(error) => PaneStatus::Failed(error.to_string()),
+		};
+		true
+	}
+}
+
+// endregion: --- Support
+
+ // region:    --- Tests

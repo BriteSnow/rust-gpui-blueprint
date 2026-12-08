@@ -1,17 +1,41 @@
-use crate::model::{
-	Chat, ChatForCreate, ChatForUpdate, EpochUs, Id, Message, MessageForCreate, MessageForUpdate, Result,
-};
+use crate::model::Result;
 use modql::SqliteFromRow;
+use rusqlite::types::FromSql;
 use rusqlite::{Connection, OptionalExtension, Params, TransactionBehavior};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use tokio::runtime::Handle;
 
 pub(in crate::model) struct Db {
+	runtime: Handle,
+	blocking: Arc<BlockingDb>,
+}
+
+pub(in crate::model) struct BlockingDb {
 	conn: Mutex<Connection>,
 }
 
-/// Connection and schema initialization
+/// Blocking task dispatch
 impl Db {
-	pub(in crate::model) fn new_in_memory() -> Result<Self> {
+	pub(in crate::model) async fn new_in_memory(runtime: Handle) -> Result<Self> {
+		let blocking = runtime.spawn_blocking(BlockingDb::new_in_memory).await??;
+		Ok(Self {
+			runtime,
+			blocking: Arc::new(blocking),
+		})
+	}
+
+	pub(in crate::model) async fn run<T: Send + 'static>(
+		&self,
+		work: impl FnOnce(&BlockingDb) -> Result<T> + Send + 'static,
+	) -> Result<T> {
+		let blocking = self.blocking.clone();
+		self.runtime.spawn_blocking(move || work(&blocking)).await?
+	}
+}
+
+/// Connection and schema initialization
+impl BlockingDb {
+	fn new_in_memory() -> Result<Self> {
 		let conn = Connection::open_in_memory()?;
 		conn.pragma_update(None, "foreign_keys", true)?;
 		Ok(Self {
@@ -28,88 +52,27 @@ impl Db {
 	}
 }
 
-/// Chat queries and writes
-impl Db {
-	pub(in crate::model) fn insert_chat(&self, input: ChatForCreate, id: Id, now: EpochUs) -> Result<()> {
-		self.exec(
-			"INSERT INTO chat (id, ctime, mtime, title, description) VALUES (?1, ?2, ?2, ?3, ?4)",
-			(id, now, input.title, input.description),
-		)?;
-		Ok(())
-	}
-
-	pub(in crate::model) fn fetch_chat(&self, id: Id) -> Result<Option<Chat>> {
-		self.fetch_first(
-			"SELECT id, ctime, mtime, title, description FROM chat WHERE id = ?1",
-			[id],
-		)
-	}
-
-	pub(in crate::model) fn list_chats(&self, limit: u32) -> Result<Vec<Chat>> {
-		self.fetch_all(
-			"SELECT id, ctime, mtime, title, description FROM chat ORDER BY ctime ASC, id ASC LIMIT ?1",
-			[limit],
-		)
-	}
-
-	pub(in crate::model) fn update_chat(&self, id: Id, input: ChatForUpdate, mtime: EpochUs) -> Result<usize> {
-		let Some(title) = input.title else {
-			return Ok(0);
-		};
-		self.exec(
-			"UPDATE chat SET title = ?1, mtime = ?2 WHERE id = ?3",
-			(title, mtime, id),
-		)
-	}
-}
-
-/// Message queries and writes
-impl Db {
-	pub(in crate::model) fn insert_message(&self, input: MessageForCreate, id: Id, now: EpochUs) -> Result<()> {
-		self.exec(
-			"INSERT INTO message (id, chat_id, ctime, mtime, author, content)
-			 VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
-			(id, input.chat_id, now, input.author, input.content),
-		)?;
-		Ok(())
-	}
-
-	pub(in crate::model) fn fetch_message(&self, id: Id) -> Result<Option<Message>> {
-		self.fetch_first(
-			"SELECT id, chat_id, ctime, mtime, author, content FROM message WHERE id = ?1",
-			[id],
-		)
-	}
-
-	pub(in crate::model) fn update_message(&self, id: Id, input: MessageForUpdate, mtime: EpochUs) -> Result<usize> {
-		let Some(content) = input.content else {
-			return Ok(0);
-		};
-		self.exec(
-			"UPDATE message SET content = ?1, mtime = ?2 WHERE id = ?3",
-			(content, mtime, id),
-		)
-	}
-
-	pub(in crate::model) fn list_messages_for_chat(&self, chat_id: Id, limit: u32) -> Result<Vec<Message>> {
-		self.fetch_all(
-			"SELECT id, chat_id, ctime, mtime, author, content
-			 FROM message WHERE chat_id = ?1 ORDER BY ctime ASC, id ASC LIMIT ?2",
-			(chat_id, limit),
-		)
-	}
-}
-
 // region:    --- Support
 
 /// Blocking SQLite query helpers
-impl Db {
-	fn exec(&self, sql: impl AsRef<str>, params: impl Params) -> Result<usize> {
+impl BlockingDb {
+	pub(in crate::model) fn exec(&self, sql: impl AsRef<str>, params: impl Params) -> Result<usize> {
 		let conn = self.conn.lock()?;
 		Ok(conn.execute(sql.as_ref(), params)?)
 	}
 
-	fn fetch_first<T>(&self, sql: impl AsRef<str>, params: impl Params) -> Result<Option<T>>
+	pub(in crate::model) fn exec_returning<T>(&self, sql: impl AsRef<str>, params: impl Params) -> Result<Option<T>>
+	where
+		T: FromSql,
+	{
+		let mut conn = self.conn.lock()?;
+		let tx = conn.transaction()?;
+		let value = tx.query_row(sql.as_ref(), params, |row| row.get(0)).optional()?;
+		tx.commit()?;
+		Ok(value)
+	}
+
+	pub(in crate::model) fn fetch_first<T>(&self, sql: impl AsRef<str>, params: impl Params) -> Result<Option<T>>
 	where
 		T: SqliteFromRow,
 	{
@@ -119,7 +82,7 @@ impl Db {
 			.optional()?)
 	}
 
-	fn fetch_all<T>(&self, sql: impl AsRef<str>, params: impl Params) -> Result<Vec<T>>
+	pub(in crate::model) fn fetch_all<T>(&self, sql: impl AsRef<str>, params: impl Params) -> Result<Vec<T>>
 	where
 		T: SqliteFromRow,
 	{

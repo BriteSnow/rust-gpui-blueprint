@@ -1,5 +1,7 @@
-use super::chat_mini_state::{ChatId, ChatMiniState, ChatRecord};
+use super::chat_mini_state::{ChatMiniState, PaneStatus};
+use crate::model::{Chat, Id};
 use crate::theme::ColorsExt as _;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
 	Styled, Window, div, px, relative,
@@ -10,7 +12,7 @@ pub struct ChatListView {
 	state: Entity<ChatMiniState>,
 }
 
-pub(super) struct ChatSelected(pub(super) ChatId);
+pub(super) struct ChatSelected(pub(super) Id);
 
 /// Constructor
 impl ChatListView {
@@ -42,18 +44,53 @@ impl Render for ChatListView {
 			// -- Style
 			.bg(cx.colors().side_bar.bkg)
 			// -- Content
+			.children(self.div_status(state, cx))
 			.children(
 				state
 					.chats()
 					.iter()
-					.map(|chat| self.div_chat_row(chat, chat.id == active_chat_id, cx)),
+					.map(|chat| self.div_chat_row(chat, Some(chat.id) == active_chat_id, cx)),
 			)
 	}
 }
 
 /// Sub Divs
 impl ChatListView {
-	fn div_chat_row(&self, chat: &ChatRecord, active: bool, cx: &Context<Self>) -> impl IntoElement {
+	fn div_status(&self, state: &ChatMiniState, cx: &Context<Self>) -> Option<impl IntoElement> {
+		let (label, can_retry) = match state.chats_status() {
+			PaneStatus::Loading => ("Loading chats...".into(), false),
+			PaneStatus::Ready if state.chats().is_empty() => ("No chats yet.".into(), false),
+			PaneStatus::Ready => return None,
+			PaneStatus::Failed(error) => (format!("Could not load chats: {error}"), true),
+		};
+
+		Some(
+			div()
+				// -- Layout
+				.flex()
+				.flex_col()
+				.gap(px(4.))
+				// -- Content
+				.child(label)
+				.when(can_retry, |el| {
+					el.child(
+						div()
+							// -- Identity
+							.id("retry-chats")
+							// -- Style
+							.cursor_pointer()
+							// -- Content
+							.child("Retry")
+							// -- Behavior
+							.on_click(cx.listener(|this, _, _, cx| {
+								this.state.update(cx, |state, cx| state.reload_chats(cx));
+							})),
+					)
+				}),
+		)
+	}
+
+	fn div_chat_row(&self, chat: &Chat, active: bool, cx: &Context<Self>) -> impl IntoElement {
 		let id = chat.id;
 		let colors = &cx.colors().side_bar;
 		let (background, text) = if active {
@@ -64,7 +101,7 @@ impl ChatListView {
 
 		div()
 			// -- Identity
-			.id(id)
+			.id(id.to_string())
 			// -- Layout
 			.px(px(10.))
 			.py(px(7.))
@@ -75,7 +112,7 @@ impl ChatListView {
 			.truncate()
 			.cursor_pointer()
 			// -- Content
-			.child(chat.title)
+			.child(chat.title.clone())
 			// -- Behavior
 			.on_click(cx.listener(move |_, _, _, cx| cx.emit(ChatSelected(id))))
 	}

@@ -20,8 +20,9 @@ debug = false
 
 [dependencies]
 # -- Async
-## Note: used by gpui, but not used yet by this crate
-# tokio = { version = "1", features = ["full"] }
+## Note: Tokio used by GPUI, but tokio is use for Model layer and others later.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+async-channel = "2"
 # -- GPUI
 gpui-pre = "=0.3.15"
 gpui-pre-platform = { version = "=0.3.15", features = ["font-kit"] }

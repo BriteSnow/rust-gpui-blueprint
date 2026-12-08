@@ -1,15 +1,7 @@
-use crate::model::{EpochUs, Error, Id, Result};
-use uuid::Uuid;
+use super::support::DbBmc;
+use crate::model::{Error, Id, Result};
 
 // region:    --- Types
-
-pub(super) trait Bmc {
-	type Entity;
-	type ForCreate;
-	type ForUpdate;
-
-	const ENTITY_TYPE: EntityType;
-}
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum EntityType {
@@ -19,25 +11,8 @@ pub(super) enum EntityType {
 
 // endregion: --- Types
 
-pub(super) fn create<B: Bmc>(
-	input: B::ForCreate,
-	insert: impl FnOnce(B::ForCreate, Id, EpochUs) -> Result<()>,
-) -> Result<Id> {
-	let id = Id::from(Uuid::now_v7());
-	insert(input, id, EpochUs::now()?)?;
-	Ok(id)
-}
-
-pub(super) fn get<B: Bmc>(id: Id, fetch: impl FnOnce(Id) -> Result<Option<B::Entity>>) -> Result<B::Entity> {
-	fetch(id)?.ok_or_else(|| not_found(B::ENTITY_TYPE, id))
-}
-
-pub(super) fn update<B: Bmc>(
-	id: Id,
-	input: B::ForUpdate,
-	write: impl FnOnce(Id, B::ForUpdate, EpochUs) -> Result<usize>,
-) -> Result<usize> {
-	write(id, input, EpochUs::now()?)
+pub(super) fn get<B: DbBmc>(id: Id, entity: Option<B::Entity>) -> Result<B::Entity> {
+	entity.ok_or_else(|| not_found(B::ENTITY_TYPE, id))
 }
 
 pub(super) fn list_limit(limit: Option<u32>) -> u32 {

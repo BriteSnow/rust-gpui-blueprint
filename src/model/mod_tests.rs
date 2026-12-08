@@ -1,15 +1,35 @@
 type Result<T> = core::result::Result<T, Box<dyn std::error::Error>>;
 
 use super::*;
+use async_channel::TryRecvError;
 use rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY;
+use std::time::Duration;
+use tokio::{runtime::Handle, spawn, time::timeout};
 use uuid::Uuid;
 
-#[test]
-fn test_model_chat_bmc_update_preserves_creation_fields() -> Result<()> {
+#[tokio::test]
+async fn test_model_model_manager_clone_shares_database() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
-	let id = create_chat(&mm, "Original")?;
-	let before = ChatBmc::get(&mm, id)?;
+	let mm = ModelManager::new(Handle::current()).await?;
+	let cloned_mm = mm.clone();
+
+	// -- Exec
+	let id = create_chat(&mm, "Shared conversation").await?;
+	let chat = ChatBmc::get(&cloned_mm, id).await?;
+
+	// -- Check
+	assert_eq!(chat.id, id);
+	assert_eq!(chat.title, "Shared conversation");
+
+	Ok(())
+}
+
+#[tokio::test]
+async fn test_model_chat_bmc_update_preserves_creation_fields() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(Handle::current()).await?;
+	let id = create_chat(&mm, "Original").await?;
+	let before = ChatBmc::get(&mm, id).await?;
 
 	// -- Exec
 	let count = ChatBmc::update(
@@ -19,8 +39,9 @@ fn test_model_chat_bmc_update_preserves_creation_fields() -> Result<()> {
 			title: Some("Renamed".into()),
 			..Default::default()
 		},
-	)?;
-	let after = ChatBmc::get(&mm, id)?;
+	)
+	.await?;
+	let after = ChatBmc::get(&mm, id).await?;
 
 	// -- Check
 	assert_eq!(before.id, id);
@@ -34,11 +55,47 @@ fn test_model_chat_bmc_update_preserves_creation_fields() -> Result<()> {
 	Ok(())
 }
 
-#[test]
-fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
+#[tokio::test]
+async fn test_model_chat_bmc_update_description_and_multiple_fields() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
-	let chat_id = create_chat(&mm, "Conversation")?;
+	let mm = ModelManager::new(Handle::current()).await?;
+	let id = create_chat(&mm, "Original").await?;
+	let before = ChatBmc::get(&mm, id).await?;
+	let changes = mm.subscribe_changes();
+
+	// -- Exec & Check
+	for (title, description, expected_title) in [
+		(None, "Description only", "Original"),
+		(Some("Renamed"), "Both fields", "Renamed"),
+	] {
+		let count = ChatBmc::update(
+			&mm,
+			id,
+			ChatForUpdate {
+				title: title.map(str::to_owned),
+				description: Some(description.into()),
+			},
+		)
+		.await?;
+		assert_eq!(count, 1);
+		assert_eq!(changes.try_recv()?, ModelChange::ChatUpdated(id));
+
+		let chat = ChatBmc::get(&mm, id).await?;
+		assert_eq!(chat.id, id);
+		assert_eq!(chat.ctime, before.ctime);
+		assert_eq!(chat.title, expected_title);
+		assert_eq!(chat.description.as_deref(), Some(description));
+	}
+	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+
+	Ok(())
+}
+
+#[tokio::test]
+async fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(Handle::current()).await?;
+	let chat_id = create_chat(&mm, "Conversation").await?;
 	let id = MessageBmc::create(
 		&mm,
 		MessageForCreate {
@@ -46,8 +103,9 @@ fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
 			author: Author::Ai,
 			content: "Original".into(),
 		},
-	)?;
-	let before = MessageBmc::get(&mm, id)?;
+	)
+	.await?;
+	let before = MessageBmc::get(&mm, id).await?;
 
 	// -- Exec
 	let count = MessageBmc::update(
@@ -56,8 +114,9 @@ fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
 		MessageForUpdate {
 			content: Some("Edited".into()),
 		},
-	)?;
-	let after = MessageBmc::get(&mm, id)?;
+	)
+	.await?;
+	let after = MessageBmc::get(&mm, id).await?;
 
 	// -- Check
 	assert_eq!(before.ctime, before.mtime);
@@ -71,10 +130,10 @@ fn test_model_message_bmc_update_preserves_chat_and_author() -> Result<()> {
 	Ok(())
 }
 
-#[test]
-fn test_model_message_bmc_create_rejects_missing_chat() -> Result<()> {
+#[tokio::test]
+async fn test_model_message_bmc_create_rejects_missing_chat() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
+	let mm = ModelManager::new(Handle::current()).await?;
 	let chat_id = Id::from(Uuid::now_v7());
 
 	// -- Exec
@@ -85,7 +144,8 @@ fn test_model_message_bmc_create_rejects_missing_chat() -> Result<()> {
 			author: Author::User,
 			content: "No parent".into(),
 		},
-	);
+	)
+	.await;
 
 	// -- Check
 	assert!(matches!(
@@ -96,14 +156,14 @@ fn test_model_message_bmc_create_rejects_missing_chat() -> Result<()> {
 	Ok(())
 }
 
-#[test]
-fn test_model_chat_bmc_get_and_update_missing_row() -> Result<()> {
+#[tokio::test]
+async fn test_model_chat_bmc_get_and_update_missing_row() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
+	let mm = ModelManager::new(Handle::current()).await?;
 	let id = Id::from(Uuid::now_v7());
 
 	// -- Exec
-	let missing = ChatBmc::get(&mm, id);
+	let missing = ChatBmc::get(&mm, id).await;
 	let count = ChatBmc::update(
 		&mm,
 		id,
@@ -111,7 +171,8 @@ fn test_model_chat_bmc_get_and_update_missing_row() -> Result<()> {
 			title: Some("Missing".into()),
 			..Default::default()
 		},
-	)?;
+	)
+	.await?;
 
 	// -- Check
 	assert!(matches!(missing, Err(Error::Custom(message)) if message == format!("Chat {id} not found")));
@@ -120,12 +181,12 @@ fn test_model_chat_bmc_get_and_update_missing_row() -> Result<()> {
 	Ok(())
 }
 
-#[test]
-fn test_model_message_bmc_list_for_chat_order_and_limit() -> Result<()> {
+#[tokio::test]
+async fn test_model_message_bmc_list_for_chat_order_and_limit() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
-	let chat_id = create_chat(&mm, "Selected")?;
-	let other_chat_id = create_chat(&mm, "Other")?;
+	let mm = ModelManager::new(Handle::current()).await?;
+	let chat_id = create_chat(&mm, "Selected").await?;
+	let other_chat_id = create_chat(&mm, "Other").await?;
 	let mut ids = [Id::from(Uuid::now_v7()), Id::from(Uuid::now_v7()), Id::from(Uuid::now_v7())];
 	ids.sort_unstable();
 	let [later, first, second] = ids;
@@ -136,21 +197,21 @@ fn test_model_message_bmc_list_for_chat_order_and_limit() -> Result<()> {
 		(later, chat_id, EpochUs::from(101)),
 		(first, chat_id, same_time),
 	] {
-		mm.store().insert_message(
-			MessageForCreate {
-				chat_id: parent,
-				author: Author::User,
-				content: "Fixture".into(),
-			},
-			id,
-			ctime,
-		)?;
+		mm.db()
+			.run(move |db| {
+				db.exec(
+					"INSERT INTO message (id, chat_id, ctime, mtime, author, content)
+					 VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
+					(id, parent, ctime, Author::User, "Fixture"),
+				)
+			})
+			.await?;
 	}
 
 	// -- Exec
-	let all = MessageBmc::list_for_chat(&mm, chat_id, None)?;
-	let limited = MessageBmc::list_for_chat(&mm, chat_id, Some(1))?;
-	let empty = MessageBmc::list_for_chat(&mm, chat_id, Some(0))?;
+	let all = MessageBmc::list_for_chat(&mm, chat_id, None).await?;
+	let limited = MessageBmc::list_for_chat(&mm, chat_id, Some(1)).await?;
+	let empty = MessageBmc::list_for_chat(&mm, chat_id, Some(0)).await?;
 
 	// -- Check
 	let actual_ids: Vec<_> = all.iter().map(|message| message.id).collect();
@@ -162,11 +223,11 @@ fn test_model_message_bmc_list_for_chat_order_and_limit() -> Result<()> {
 	Ok(())
 }
 
-#[test]
-fn test_model_bmc_update_empty_patch_leaves_rows_unchanged() -> Result<()> {
+#[tokio::test]
+async fn test_model_bmc_update_empty_patch_leaves_rows_unchanged() -> Result<()> {
 	// -- Setup & Fixtures
-	let mm = ModelManager::new()?;
-	let chat_id = create_chat(&mm, "Original")?;
+	let mm = ModelManager::new(Handle::current()).await?;
+	let chat_id = create_chat(&mm, "Original").await?;
 	let message_id = MessageBmc::create(
 		&mm,
 		MessageForCreate {
@@ -174,15 +235,16 @@ fn test_model_bmc_update_empty_patch_leaves_rows_unchanged() -> Result<()> {
 			author: Author::User,
 			content: "Original message".into(),
 		},
-	)?;
-	let chat_before = ChatBmc::get(&mm, chat_id)?;
-	let message_before = MessageBmc::get(&mm, message_id)?;
+	)
+	.await?;
+	let chat_before = ChatBmc::get(&mm, chat_id).await?;
+	let message_before = MessageBmc::get(&mm, message_id).await?;
 
 	// -- Exec
-	let chat_count = ChatBmc::update(&mm, chat_id, ChatForUpdate::default())?;
-	let message_count = MessageBmc::update(&mm, message_id, MessageForUpdate::default())?;
-	let chat_after = ChatBmc::get(&mm, chat_id)?;
-	let message_after = MessageBmc::get(&mm, message_id)?;
+	let chat_count = ChatBmc::update(&mm, chat_id, ChatForUpdate::default()).await?;
+	let message_count = MessageBmc::update(&mm, message_id, MessageForUpdate::default()).await?;
+	let chat_after = ChatBmc::get(&mm, chat_id).await?;
+	let message_after = MessageBmc::get(&mm, message_id).await?;
 
 	// -- Check
 	assert_eq!(chat_count, 0);
@@ -211,15 +273,173 @@ fn test_model_author_sqlite_value_preserves_stored_labels() -> Result<()> {
 	Ok(())
 }
 
+#[tokio::test]
+async fn test_model_subscribe_changes_reports_committed_rows() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(Handle::current()).await?;
+	dev_seed_db(&mm).await?;
+	let changes = mm.subscribe_changes();
+	let writer = mm.clone();
+	let other_changes = writer.subscribe_changes();
+	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+
+	// -- Exec & Check
+	let chat_id = create_chat(&writer, "Published chat").await?;
+	assert_eq!(changes.try_recv()?, ModelChange::ChatCreated(chat_id));
+	assert_eq!(other_changes.try_recv()?, ModelChange::ChatCreated(chat_id));
+	assert_eq!(ChatBmc::get(&mm, chat_id).await?.title, "Published chat");
+
+	ChatBmc::update(
+		&writer,
+		chat_id,
+		ChatForUpdate {
+			title: Some("Renamed chat".into()),
+			..Default::default()
+		},
+	)
+	.await?;
+	assert_eq!(changes.try_recv()?, ModelChange::ChatUpdated(chat_id));
+	assert_eq!(ChatBmc::get(&mm, chat_id).await?.title, "Renamed chat");
+
+	let id = MessageBmc::create(
+		&writer,
+		MessageForCreate {
+			chat_id,
+			author: Author::User,
+			content: "Published message".into(),
+		},
+	)
+	.await?;
+	assert_eq!(changes.try_recv()?, ModelChange::MessageCreated { id, chat_id });
+	assert_eq!(MessageBmc::get(&mm, id).await?.content, "Published message");
+
+	MessageBmc::update(
+		&writer,
+		id,
+		MessageForUpdate {
+			content: Some("Edited message".into()),
+		},
+	)
+	.await?;
+	assert_eq!(changes.try_recv()?, ModelChange::MessageUpdated { id, chat_id });
+	assert_eq!(MessageBmc::get(&mm, id).await?.content, "Edited message");
+	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+
+	drop(writer);
+	drop(mm);
+	assert_eq!(changes.try_recv(), Err(TryRecvError::Closed));
+
+	Ok(())
+}
+
+#[tokio::test]
+async fn test_model_subscribe_changes_skips_failed_and_zero_row_writes() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(Handle::current()).await?;
+	let chat_id = create_chat(&mm, "Existing chat").await?;
+	let message_id = MessageBmc::create(
+		&mm,
+		MessageForCreate {
+			chat_id,
+			author: Author::Ai,
+			content: "Existing message".into(),
+		},
+	)
+	.await?;
+	let missing_id = Id::from(Uuid::now_v7());
+	let changes = mm.subscribe_changes();
+
+	// -- Exec
+	let rejected = MessageBmc::create(
+		&mm,
+		MessageForCreate {
+			chat_id: missing_id,
+			author: Author::User,
+			content: "Missing parent".into(),
+		},
+	)
+	.await;
+	let missing_chat = ChatBmc::update(
+		&mm,
+		missing_id,
+		ChatForUpdate {
+			title: Some("Not found".into()),
+			..Default::default()
+		},
+	)
+	.await?;
+	let missing_message = MessageBmc::update(
+		&mm,
+		missing_id,
+		MessageForUpdate {
+			content: Some("Not found".into()),
+		},
+	)
+	.await?;
+	let empty_chat = ChatBmc::update(&mm, chat_id, ChatForUpdate::default()).await?;
+	let empty_message = MessageBmc::update(&mm, message_id, MessageForUpdate::default()).await?;
+
+	// -- Check
+	assert!(matches!(
+		rejected,
+		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code == SQLITE_CONSTRAINT_FOREIGNKEY
+	));
+	assert_eq!([missing_chat, missing_message, empty_chat, empty_message], [0; 4]);
+	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+
+	Ok(())
+}
+
+#[tokio::test]
+async fn test_model_started_write_publishes_after_waiter_is_cancelled() -> Result<()> {
+	// -- Setup & Fixtures
+	let mm = ModelManager::new(Handle::current()).await?;
+	let changes = mm.subscribe_changes();
+	let writer = mm.clone();
+	let id = Id::from(Uuid::now_v7());
+	let (started_tx, started_rx) = async_channel::bounded(1);
+	let (resume_tx, resume_rx) = async_channel::bounded(1);
+	let deadline = Duration::from_secs(5);
+
+	// -- Exec
+	let waiter = spawn(async move {
+		writer
+			.write(move |db| {
+				started_tx.send_blocking(()).map_err(|_| "Start signal receiver dropped")?;
+				resume_rx.recv_blocking().map_err(|_| "Write release sender dropped")?;
+				let now = EpochUs::now()?;
+				db.exec(
+					"INSERT INTO chat (id, ctime, mtime, title) VALUES (?1, ?2, ?2, ?3)",
+					(id, now, "Committed after cancellation"),
+				)?;
+				Ok(((), Some(ModelChange::ChatCreated(id))))
+			})
+			.await
+	});
+	timeout(deadline, started_rx.recv()).await??;
+	waiter.abort();
+	assert!(matches!(waiter.await, Err(error) if error.is_cancelled()));
+	resume_tx.send(()).await?;
+
+	// -- Check
+	assert_eq!(timeout(deadline, changes.recv()).await??, ModelChange::ChatCreated(id));
+	assert_eq!(ChatBmc::get(&mm, id).await?.title, "Committed after cancellation");
+	drop(mm);
+	assert!(matches!(timeout(deadline, changes.recv()).await?, Err(async_channel::RecvError)));
+
+	Ok(())
+}
+
 // -- Test Support
 
-fn create_chat(mm: &ModelManager, title: &str) -> Result<Id> {
+async fn create_chat(mm: &ModelManager, title: &str) -> Result<Id> {
 	let id = ChatBmc::create(
 		mm,
 		ChatForCreate {
 			title: title.into(),
 			description: None,
 		},
-	)?;
+	)
+	.await?;
 	Ok(id)
 }

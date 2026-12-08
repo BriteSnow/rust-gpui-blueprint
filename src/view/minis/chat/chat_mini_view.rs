@@ -1,6 +1,8 @@
 use super::chat_list_view::ChatListView;
-use super::chat_mini_state::{ChatId, ChatMiniState};
+use super::chat_mini_state::ChatMiniState;
 use super::chat_view::ChatView;
+use crate::fmc::FmcRegistry;
+use crate::model::Id;
 use crate::theme::ColorsExt as _;
 use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
 
@@ -17,9 +19,9 @@ pub struct ChatMiniView {
 
 /// Constructor
 impl ChatMiniView {
-	pub fn new(cx: &mut Context<Self>) -> Self {
+	pub fn new(fmcs: FmcRegistry, cx: &mut Context<Self>) -> Self {
 		// -- States
-		let state = cx.new(|_| ChatMiniState::default());
+		let state = cx.new(|cx| ChatMiniState::new(fmcs.chats, fmcs.messages, cx));
 
 		// -- Subviews
 		let chat_list = cx.new(|_| ChatListView::new(state.clone()));
@@ -57,11 +59,9 @@ impl Render for ChatMiniView {
 
 /// Selection
 impl ChatMiniView {
-	fn select_chat(&mut self, id: ChatId, cx: &mut Context<Self>) {
+	fn select_chat(&mut self, id: Id, cx: &mut Context<Self>) {
 		self.state.update(cx, |state, cx| {
-			if state.select_chat(id) {
-				cx.notify();
-			}
+			state.select_chat(id, cx);
 		});
 	}
 }
