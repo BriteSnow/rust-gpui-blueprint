@@ -5,6 +5,8 @@ mod app;
 mod assets;
 mod error;
 mod global;
+#[allow(unused)]
+mod model;
 mod support;
 mod theme;
 mod view;
