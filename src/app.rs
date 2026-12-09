@@ -1,5 +1,6 @@
 use crate::action::{bind_color_mode_shortcut, bind_zoom_shortcuts};
 use crate::assets::AppAssets;
+use crate::comp::bind_input_keys;
 use crate::fmc::FmcRegistry;
 use crate::global::UiPrefsState;
 use crate::model::{self, ModelManager, dev_seed_db};
@@ -39,11 +40,11 @@ pub fn run_app() {
 
 fn start_app(app: &mut App, tokio_rt_handle: Handle) {
 	// -- App Setup
-	gpui_component::init(app);
 	UiPrefsState::init(app);
 	ThemeColors::init(app);
 	bind_zoom_shortcuts(app);
 	bind_color_mode_shortcut(app);
+	bind_input_keys(app);
 
 	// -- Model Handoff to UI
 	app.spawn(async move |cx| {
@@ -97,19 +98,23 @@ fn open_root_window(app: &mut App, fmcs: FmcRegistry) {
 	};
 
 	// -- Open Window
-	if let Err(error) = app.open_window(
+	let open_task = app.open_window(
 		options,
 		//
-		move |win, app| {
-			let view = app.new(|cx| RootView::new(fmcs, win, cx));
-			app.new(|cx| gpui_component::Root::new(view, win, cx))
-		},
-	) {
-		eprintln!("Could not open the app window: {error}");
-		app.quit();
-	} else {
-		setup_window_lifecycle(app);
-	}
+		move |_win, app| app.new(|cx| RootView::new(fmcs, cx)),
+	);
+
+	app.spawn(async move |cx| {
+		let result = open_task.await;
+		cx.update(|app| match result {
+			Ok(_) => setup_window_lifecycle(app),
+			Err(error) => {
+				eprintln!("Could not open the app window: {error}");
+				app.quit();
+			}
+		});
+	})
+	.detach();
 }
 
 fn setup_window_lifecycle(app: &mut App) {

@@ -1,6 +1,6 @@
-use crate::theme::{ColorScheme, ThemeColors};
+use crate::theme::{ColorScheme, ThemeColors, ThemeMode};
 use gpui::{App, BorrowAppContext as _, Global, Pixels, px};
-use gpui_component::{Theme, ThemeMode};
+// use gpui_component::{Theme, ThemeMode};
 
 const DEFAULT_REM_SIZE: Pixels = px(20.);
 const REM_SIZE_STEP: Pixels = px(4.);
@@ -92,8 +92,10 @@ impl UiPrefsState {
 
 	/// Reapplies the rem size used by the component root, including after a theme change.
 	pub(crate) fn apply(app: &mut App) {
-		let rem_size = Self::rem_size(app);
-		Theme::global_mut(app).font_size = rem_size;
+		// if using gpui-component
+		// let rem_size = Self::rem_size(app);
+		// Theme::global_mut(app).font_size = rem_size;
+
 		app.refresh_windows();
 	}
 

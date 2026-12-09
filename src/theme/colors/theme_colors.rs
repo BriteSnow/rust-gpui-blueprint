@@ -1,7 +1,6 @@
 use super::{BaseColors, ChatColors, ColorScheme, SideBarColors};
 use crate::global::UiPrefsState;
 use gpui::{App, Global};
-use gpui_component::Theme;
 
 pub struct ThemeColors {
 	pub base: BaseColors,
@@ -40,25 +39,12 @@ impl ThemeColors {
 	}
 
 	pub fn set_scheme(app: &mut App, scheme: &ColorScheme) {
-		Theme::change(scheme.mode, None, app);
 		app.set_global(Self::from_scheme(scheme));
-		Self::sync_component_theme(app, scheme);
 		UiPrefsState::apply(app);
 	}
 }
 
 impl Global for ThemeColors {}
-
-// region:    --- Support
-
-/// Component theme overrides
-impl ThemeColors {
-	fn sync_component_theme(app: &mut App, scheme: &ColorScheme) {
-		Theme::global_mut(app).ring = scheme.dl(scheme.prime.s500(), scheme.prime.s600());
-	}
-}
-
-// endregion: --- Support
 
 // region:    --- Tests
 

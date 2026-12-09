@@ -1,6 +1,6 @@
 use super::{Scale, scale_colors};
+use crate::theme::ThemeMode;
 use gpui::Hsla;
-use gpui_component::ThemeMode;
 use std::sync::LazyLock;
 
 pub struct ColorScheme {

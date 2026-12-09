@@ -3,6 +3,7 @@
 mod action;
 mod app;
 mod assets;
+mod comp;
 mod error;
 mod event;
 mod fmc;

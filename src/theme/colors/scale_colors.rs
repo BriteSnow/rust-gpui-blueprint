@@ -1,5 +1,5 @@
 use super::Scale;
-use gpui_component::ThemeMode;
+use crate::theme::ThemeMode;
 
 /// Palette for window chrome, controls, and shared icons.
 pub fn chrome() -> Scale {

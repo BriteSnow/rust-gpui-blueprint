@@ -1,12 +1,11 @@
 use crate::app::TITLEBAR_H;
 use crate::assets::AppIcon;
 use crate::global::UiPrefsState;
-use crate::theme::ColorsExt as _;
+use crate::theme::{ColorsExt as _, ThemeMode};
 use gpui::{
 	Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Render, StatefulInteractiveElement, Styled,
 	Transformation, Window, div, percentage, px,
 };
-use gpui_component::ThemeMode;
 
 const SWITCHER_W: f32 = 120.;
 const TITLEBAR_BUTTON_D: f32 = 22.;
