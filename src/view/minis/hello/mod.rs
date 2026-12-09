@@ -1,7 +1,7 @@
 // region:    --- Modules
 
-mod hello_mini_view;
+mod main_view;
 
-pub use hello_mini_view::HelloMiniView;
+pub use main_view::HelloMainView;
 
 // endregion: --- Modules

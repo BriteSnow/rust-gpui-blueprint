@@ -2,7 +2,7 @@ use crate::fmc::{ChatEvent, ChatFmc, MessageEvent, MessageFmc};
 use crate::model::{Chat, Id, Message, Result};
 use gpui::{Context, Entity, Subscription};
 
-pub(super) struct ChatMiniState {
+pub(super) struct ChatMainState {
 	chat_fmc: Entity<ChatFmc>,
 	message_fmc: Entity<MessageFmc>,
 	active_chat_id: Option<Id>,
@@ -21,7 +21,7 @@ pub(super) enum PaneStatus {
 }
 
 /// Sample conversations
-impl ChatMiniState {
+impl ChatMainState {
 	pub(super) fn new(chat_fmc: Entity<ChatFmc>, message_fmc: Entity<MessageFmc>, cx: &mut Context<Self>) -> Self {
 		let chat_subscription = cx.subscribe(&chat_fmc, |this, _, event: &ChatEvent, cx| {
 			if matches!(event, ChatEvent::Resync) {
@@ -52,7 +52,7 @@ impl ChatMiniState {
 }
 
 /// Accessors
-impl ChatMiniState {
+impl ChatMainState {
 	pub(super) fn active_chat_id(&self) -> Option<Id> {
 		self.active_chat_id
 	}
@@ -75,7 +75,7 @@ impl ChatMiniState {
 }
 
 /// Selection
-impl ChatMiniState {
+impl ChatMainState {
 	/// Returns whether the active chat changed.
 	pub(super) fn select_chat(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
 		if self.active_chat_id == Some(id) || !self.chats.rows.iter().any(|chat| chat.id == id) {
@@ -88,7 +88,7 @@ impl ChatMiniState {
 }
 
 /// Queries
-impl ChatMiniState {
+impl ChatMainState {
 	pub(super) fn reload_chats(&mut self, cx: &mut Context<Self>) {
 		let generation = self.chats.begin();
 		let task = self.chat_fmc.read(cx).list(None, cx);
@@ -142,7 +142,7 @@ impl ChatMiniState {
 // region:    --- Support
 
 /// Selection changes and request invalidation
-impl ChatMiniState {
+impl ChatMainState {
 	fn set_active_chat(&mut self, id: Option<Id>, cx: &mut Context<Self>) {
 		self.active_chat_id = id;
 		self.messages.reset();
@@ -204,4 +204,4 @@ impl<T> Query<T> {
 
 // endregion: --- Support
 
- // region:    --- Tests
+// region:    --- Tests

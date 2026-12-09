@@ -1,10 +1,10 @@
 // region:    --- Modules
 
 mod chat_list_view;
-mod chat_mini_state;
-mod chat_mini_view;
 mod chat_view;
+mod main_state;
+mod main_view;
 
-pub use chat_mini_view::ChatMiniView;
+pub use main_view::ChatMainView;
 
 // endregion: --- Modules

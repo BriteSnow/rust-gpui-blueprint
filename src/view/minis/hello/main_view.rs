@@ -8,13 +8,13 @@ use gpui::{
 const HOME_INSET_Y: f32 = 6.;
 const DEFAULT_GREETING: &str = "Hello from MiniView";
 
-pub struct HelloMiniView {
+pub struct HelloMainView {
 	// -- States
 	name_input: Entity<InputState>,
 }
 
 /// Constructor
-impl HelloMiniView {
+impl HelloMainView {
 	pub fn new(cx: &mut Context<Self>) -> Self {
 		let name_input = cx.new(|cx| InputState::new(cx).with_placeholder("Type your name"));
 		Self { name_input }
@@ -22,7 +22,7 @@ impl HelloMiniView {
 }
 
 /// Rendering
-impl Render for HelloMiniView {
+impl Render for HelloMainView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		// -- Compute Text to Display
 		let name = self.name_input.read(cx).value().trim();
@@ -57,7 +57,7 @@ impl Render for HelloMiniView {
 }
 
 /// Sub Divs
-impl HelloMiniView {
+impl HelloMainView {
 	fn div_input(&self) -> impl IntoElement {
 		div()
 			// -- Layout
@@ -82,7 +82,7 @@ impl HelloMiniView {
 }
 
 /// Home layout
-impl HelloMiniView {
+impl HelloMainView {
 	fn div_home_spacer(&self) -> impl IntoElement {
 		div()
 			// -- Layout

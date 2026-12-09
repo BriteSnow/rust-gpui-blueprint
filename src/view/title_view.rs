@@ -19,7 +19,7 @@ pub struct TitleView {
 impl Default for TitleView {
 	fn default() -> Self {
 		Self {
-			active_mini: MiniApp::Chat,
+			active_mini: MiniApp::Hello,
 			switcher_open: false,
 		}
 	}

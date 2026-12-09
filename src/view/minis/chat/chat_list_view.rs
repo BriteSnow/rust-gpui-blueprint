@@ -1,4 +1,4 @@
-use super::chat_mini_state::{ChatMiniState, PaneStatus};
+use super::main_state::{ChatMainState, PaneStatus};
 use crate::model::{Chat, Id};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
@@ -9,14 +9,14 @@ use gpui::{
 
 pub struct ChatListView {
 	// -- States
-	state: Entity<ChatMiniState>,
+	state: Entity<ChatMainState>,
 }
 
 pub(super) struct ChatSelected(pub(super) Id);
 
 /// Constructor
 impl ChatListView {
-	pub(super) fn new(state: Entity<ChatMiniState>) -> Self {
+	pub(super) fn new(state: Entity<ChatMainState>) -> Self {
 		Self { state }
 	}
 }
@@ -56,7 +56,7 @@ impl Render for ChatListView {
 
 /// Sub Divs
 impl ChatListView {
-	fn div_status(&self, state: &ChatMiniState, cx: &Context<Self>) -> Option<impl IntoElement> {
+	fn div_status(&self, state: &ChatMainState, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let (label, can_retry) = match state.chats_status() {
 			PaneStatus::Loading => ("Loading chats...".into(), false),
 			PaneStatus::Ready if state.chats().is_empty() => ("No chats yet.".into(), false),
