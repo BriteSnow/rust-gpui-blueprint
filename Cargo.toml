@@ -1,9 +1,9 @@
 [package]
-name = "gpui-cooking"
+name = "gpui-blueprint"
 version = "0.1.0"
 edition = "2024"
 license = "MIT or Apache"
-repository = "https://github.com/britesnow/rust-gpui-cookbook"
+repository = "https://github.com/britesnow/rust-gpui-blueprint"
 
 [lints.rust]
 unsafe_code = "forbid"

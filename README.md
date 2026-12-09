@@ -1,26 +1,38 @@
-# Rust GPUI Cookbook
+# Rust GPUI Blueprint
 
-This cookbook demonstrates production patterns for building full desktop applications in Rust with GPUI and GPUI Component.
+A blueprint for building Rust desktop apps with GPUI. Its mini apps demonstrate reusable patterns for UI, state, and storage.
 
-## What the cookbook covers
+## GPUI version
 
-- Mini apps that demonstrate different recipes, starting with Hello and Chat.
+Uses the official [GPUI 0.3.0](https://crates.io/crates/gpui) crate.
 
-- Light and dark themes, plus keyboard shortcuts for zoom.
+## What's included
 
-- Scalable GPUI patterns for managing and displaying data without blocking the UI.
+- A mini app architecture backed by SQLite.
 
-- A data model organized around Backend Model Controllers (BMCs) and Frontend Model Controllers (FMCs), with events that keep the UI in sync with model changes.
+- Hello and Chat demos. Chat displays stored conversations and messages.
 
-- SQLite integration and best practices for desktop applications.
+- App-wide preferences and light and dark themes.
+
+- Global keyboard shortcuts for zooming.
+
+## SQLite and the BMC/FMC pattern
+
+- **Backend Model Controllers (BMCs):** Plain Rust APIs with no GPUI dependency. The SQLite store runs blocking database work on Tokio.
+
+- **Frontend Model Controllers (FMCs):** GPUI entities that expose model operations to the UI and forward committed changes as typed events.
+
+- **State and views:** State subscribes to events, caches displayed data, and notifies GPUI when a pane needs to redraw. Views render from state without querying the database.
+
+- **Scheduling:** Tokio handles blocking database work, while the GPUI scheduler handles UI updates and rendering.
 
 ## Work in progress
 
-The cookbook is under active development by [Jeremy Chone](https://youtube.com/jeremychone) from [BriteSnow](https://britesnow.com).
+The project is under active development by [Jeremy Chone](https://youtube.com/jeremychone) from [BriteSnow](https://britesnow.com).
 
 ## Coming soon
 
-- Sending messages in the Chat mini app. Today, it only displays messages from an in-memory SQLite database.
+- Sending messages in Chat. The current demo is read-only and uses an in-memory SQLite database.
 
 - Connectivity across LLM providers and models.
 
