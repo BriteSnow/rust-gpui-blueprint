@@ -1,10 +1,14 @@
 type Result<T> = core::result::Result<T, Box<dyn std::error::Error>>;
 
 use super::*;
-use async_channel::TryRecvError;
+use crate::event::new_mpsc_bounded_default;
 use rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY;
+use std::sync::mpsc;
 use std::time::Duration;
-use tokio::{runtime::Handle, spawn, time::timeout};
+use tokio::runtime::Handle;
+use tokio::spawn;
+use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+use tokio::time::timeout;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -61,7 +65,7 @@ async fn test_model_chat_bmc_update_description_and_multiple_fields() -> Result<
 	let mm = ModelManager::new(Handle::current()).await?;
 	let id = create_chat(&mm, "Original").await?;
 	let before = ChatBmc::get(&mm, id).await?;
-	let changes = mm.subscribe_changes();
+	let mut changes = mm.subscribe_changes();
 
 	// -- Exec & Check
 	for (title, description, expected_title) in [
@@ -86,7 +90,7 @@ async fn test_model_chat_bmc_update_description_and_multiple_fields() -> Result<
 		assert_eq!(chat.title, expected_title);
 		assert_eq!(chat.description.as_deref(), Some(description));
 	}
-	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+	assert!(matches!(changes.try_recv(), Err(TryRecvError::Empty)));
 
 	Ok(())
 }
@@ -278,10 +282,10 @@ async fn test_model_subscribe_changes_reports_committed_rows() -> Result<()> {
 	// -- Setup & Fixtures
 	let mm = ModelManager::new(Handle::current()).await?;
 	dev_seed_db(&mm).await?;
-	let changes = mm.subscribe_changes();
+	let mut changes = mm.subscribe_changes();
 	let writer = mm.clone();
-	let other_changes = writer.subscribe_changes();
-	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+	let mut other_changes = writer.subscribe_changes();
+	assert!(matches!(changes.try_recv(), Err(TryRecvError::Empty)));
 
 	// -- Exec & Check
 	let chat_id = create_chat(&writer, "Published chat").await?;
@@ -323,11 +327,11 @@ async fn test_model_subscribe_changes_reports_committed_rows() -> Result<()> {
 	.await?;
 	assert_eq!(changes.try_recv()?, ModelChange::MessageUpdated { id, chat_id });
 	assert_eq!(MessageBmc::get(&mm, id).await?.content, "Edited message");
-	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+	assert!(matches!(changes.try_recv(), Err(TryRecvError::Empty)));
 
 	drop(writer);
 	drop(mm);
-	assert_eq!(changes.try_recv(), Err(TryRecvError::Closed));
+	assert!(matches!(changes.try_recv(), Err(TryRecvError::Closed)));
 
 	Ok(())
 }
@@ -347,7 +351,7 @@ async fn test_model_subscribe_changes_skips_failed_and_zero_row_writes() -> Resu
 	)
 	.await?;
 	let missing_id = Id::from(Uuid::now_v7());
-	let changes = mm.subscribe_changes();
+	let mut changes = mm.subscribe_changes();
 
 	// -- Exec
 	let rejected = MessageBmc::create(
@@ -385,7 +389,7 @@ async fn test_model_subscribe_changes_skips_failed_and_zero_row_writes() -> Resu
 		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code == SQLITE_CONSTRAINT_FOREIGNKEY
 	));
 	assert_eq!([missing_chat, missing_message, empty_chat, empty_message], [0; 4]);
-	assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+	assert!(matches!(changes.try_recv(), Err(TryRecvError::Empty)));
 
 	Ok(())
 }
@@ -394,19 +398,19 @@ async fn test_model_subscribe_changes_skips_failed_and_zero_row_writes() -> Resu
 async fn test_model_started_write_publishes_after_waiter_is_cancelled() -> Result<()> {
 	// -- Setup & Fixtures
 	let mm = ModelManager::new(Handle::current()).await?;
-	let changes = mm.subscribe_changes();
+	let mut changes = mm.subscribe_changes();
 	let writer = mm.clone();
 	let id = Id::from(Uuid::now_v7());
-	let (started_tx, started_rx) = async_channel::bounded(1);
-	let (resume_tx, resume_rx) = async_channel::bounded(1);
+	let (started_tx, mut started_rx) = new_mpsc_bounded_default("test-write-started");
+	let (resume_tx, resume_rx) = mpsc::channel();
 	let deadline = Duration::from_secs(5);
 
 	// -- Exec
 	let waiter = spawn(async move {
 		writer
 			.write(move |db| {
-				started_tx.send_blocking(()).map_err(|_| "Start signal receiver dropped")?;
-				resume_rx.recv_blocking().map_err(|_| "Write release sender dropped")?;
+				started_tx.try_send(()).map_err(|_| "Start signal receiver dropped")?;
+				resume_rx.recv().map_err(|_| "Write release sender dropped")?;
 				let now = EpochUs::now()?;
 				db.exec(
 					"INSERT INTO chat (id, ctime, mtime, title) VALUES (?1, ?2, ?2, ?3)",
@@ -419,13 +423,13 @@ async fn test_model_started_write_publishes_after_waiter_is_cancelled() -> Resul
 	timeout(deadline, started_rx.recv()).await??;
 	waiter.abort();
 	assert!(matches!(waiter.await, Err(error) if error.is_cancelled()));
-	resume_tx.send(()).await?;
+	resume_tx.send(())?;
 
 	// -- Check
 	assert_eq!(timeout(deadline, changes.recv()).await??, ModelChange::ChatCreated(id));
 	assert_eq!(ChatBmc::get(&mm, id).await?.title, "Committed after cancellation");
 	drop(mm);
-	assert!(matches!(timeout(deadline, changes.recv()).await?, Err(async_channel::RecvError)));
+	assert!(matches!(timeout(deadline, changes.recv()).await?, Err(RecvError::Closed)));
 
 	Ok(())
 }

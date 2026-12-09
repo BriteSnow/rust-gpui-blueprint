@@ -9,6 +9,7 @@ pub struct ChatFmc {
 pub enum ChatEvent {
 	Created(Id),
 	Updated(Id),
+	Resync,
 }
 
 /// Constructor

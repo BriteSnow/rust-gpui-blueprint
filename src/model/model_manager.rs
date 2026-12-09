@@ -17,7 +17,7 @@ impl ModelManager {
 		let db = init_db(db).await?;
 		Ok(Self {
 			db: Arc::new(db),
-			changes: Arc::default(),
+			changes: Arc::new(ChangeBus::new()),
 		})
 	}
 }

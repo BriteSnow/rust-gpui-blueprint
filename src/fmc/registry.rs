@@ -1,6 +1,7 @@
 use super::{ChatEvent, ChatFmc, MessageEvent, MessageFmc};
 use crate::model::{ModelChange, ModelChangeReceiver, ModelManager};
 use gpui::{App, AppContext, Entity};
+use tokio::sync::broadcast::error::RecvError;
 
 #[derive(Clone)]
 pub struct FmcRegistry {
@@ -20,21 +21,37 @@ impl FmcRegistry {
 
 /// Change events
 impl FmcRegistry {
-	pub fn spawn_event_bridge(&self, app: &mut App, changes: ModelChangeReceiver) {
+	/// Forwards model changes to the corresponding controller as GPUI events.
+	/// If the receiver lags, the skipped changes could belong to either controller,
+	/// so both are asked to resync instead of relying on an incomplete event stream.
+	pub fn spawn_event_bridge(&self, app: &mut App, mut changes: ModelChangeReceiver) {
 		// Weak handles let the controllers drop their manager clones and close the channel.
 		let chats = self.chats.downgrade();
 		let messages = self.messages.downgrade();
 
 		app.spawn(async move |cx| {
-			while let Ok(change) = changes.recv().await {
+			loop {
+				let change = match changes.recv().await {
+					Ok(change) => Some(change),
+					Err(RecvError::Lagged(_)) => None,
+					Err(RecvError::Closed) => break,
+				};
+
+				// -- Dispatch on the GPUI app context
 				let result = cx.update(|app| match change {
-					ModelChange::ChatCreated(id) => chats.update(app, |_, cx| cx.emit(ChatEvent::Created(id))),
-					ModelChange::ChatUpdated(id) => chats.update(app, |_, cx| cx.emit(ChatEvent::Updated(id))),
-					ModelChange::MessageCreated { id, chat_id } => {
+					Some(ModelChange::ChatCreated(id)) => chats.update(app, |_, cx| cx.emit(ChatEvent::Created(id))),
+					Some(ModelChange::ChatUpdated(id)) => chats.update(app, |_, cx| cx.emit(ChatEvent::Updated(id))),
+					Some(ModelChange::MessageCreated { id, chat_id }) => {
 						messages.update(app, |_, cx| cx.emit(MessageEvent::Created { id, chat_id }))
 					}
-					ModelChange::MessageUpdated { id, chat_id } => {
+					Some(ModelChange::MessageUpdated { id, chat_id }) => {
 						messages.update(app, |_, cx| cx.emit(MessageEvent::Updated { id, chat_id }))
+					}
+					None => {
+						let chat_result = chats.update(app, |_, cx| cx.emit(ChatEvent::Resync));
+						let message_result = messages.update(app, |_, cx| cx.emit(MessageEvent::Resync));
+						// A dropped controller does not invalidate delivery to the other one.
+						chat_result.or(message_result)
 					}
 				});
 				if result.is_err() {

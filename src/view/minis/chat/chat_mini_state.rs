@@ -1,4 +1,4 @@
-use crate::fmc::{ChatFmc, MessageEvent, MessageFmc};
+use crate::fmc::{ChatEvent, ChatFmc, MessageEvent, MessageFmc};
 use crate::model::{Chat, Id, Message, Result};
 use gpui::{Context, Entity, Subscription};
 
@@ -23,11 +23,17 @@ pub(super) enum PaneStatus {
 /// Sample conversations
 impl ChatMiniState {
 	pub(super) fn new(chat_fmc: Entity<ChatFmc>, message_fmc: Entity<MessageFmc>, cx: &mut Context<Self>) -> Self {
-		let chat_subscription = cx.subscribe(&chat_fmc, |this, _, _, cx| {
+		let chat_subscription = cx.subscribe(&chat_fmc, |this, _, event: &ChatEvent, cx| {
+			if matches!(event, ChatEvent::Resync) {
+				this.chats.reset();
+			}
 			this.reload_chats(cx);
 		});
 		let message_subscription = cx.subscribe(&message_fmc, |this, _, event: &MessageEvent, cx| {
-			if this.active_chat_id.is_some_and(|id| event.is_for_chat(id)) {
+			if matches!(event, MessageEvent::Resync) {
+				this.messages.reset();
+				this.reload_messages(cx);
+			} else if this.active_chat_id.is_some_and(|id| event.is_for_chat(id)) {
 				this.reload_messages(cx);
 			}
 		});
@@ -139,13 +145,11 @@ impl ChatMiniState {
 impl ChatMiniState {
 	fn set_active_chat(&mut self, id: Option<Id>, cx: &mut Context<Self>) {
 		self.active_chat_id = id;
-		self.messages.rows.clear();
+		self.messages.reset();
 
 		if id.is_some() {
 			self.reload_messages(cx);
 		} else {
-			self.messages.generation += 1;
-			self.messages.status = PaneStatus::Ready;
 			cx.notify();
 		}
 	}
@@ -170,6 +174,12 @@ impl<T> Default for Query<T> {
 
 /// Request lifecycle
 impl<T> Query<T> {
+	fn reset(&mut self) {
+		self.generation += 1;
+		self.rows.clear();
+		self.status = PaneStatus::Ready;
+	}
+
 	fn begin(&mut self) -> u64 {
 		self.generation += 1;
 		self.status = PaneStatus::Loading;

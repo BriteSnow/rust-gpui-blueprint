@@ -9,6 +9,7 @@ pub struct MessageFmc {
 pub enum MessageEvent {
 	Created { id: Id, chat_id: Id },
 	Updated { id: Id, chat_id: Id },
+	Resync,
 }
 
 /// Constructor
@@ -31,6 +32,7 @@ impl MessageEvent {
 	pub fn is_for_chat(&self, chat_id: Id) -> bool {
 		match self {
 			Self::Created { chat_id: parent, .. } | Self::Updated { chat_id: parent, .. } => *parent == chat_id,
+			Self::Resync => false,
 		}
 	}
 }
@@ -66,6 +68,7 @@ mod tests {
 			assert!(event.is_for_chat(chat_id), "{event:?}");
 			assert!(!event.is_for_chat(other.id), "{event:?}");
 		}
+		assert!(!MessageEvent::Resync.is_for_chat(chat_id));
 		Ok(())
 	}
 }

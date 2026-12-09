@@ -4,6 +4,7 @@ mod action;
 mod app;
 mod assets;
 mod error;
+mod event;
 mod fmc;
 mod global;
 #[allow(unused)]

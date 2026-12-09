@@ -47,7 +47,7 @@ fn start_app(app: &mut App, tokio_rt_handle: Handle) {
 
 	// -- Model Handoff to UI
 	app.spawn(async move |cx| {
-		// init the ModelManager with Tokio runtime
+		// -- init the ModelManager with Tokio runtime
 		let mm = match init_model(tokio_rt_handle).await {
 			Ok(mm) => mm,
 			Err(error) => {
@@ -57,12 +57,16 @@ fn start_app(app: &mut App, tokio_rt_handle: Handle) {
 			}
 		};
 
-		//
+		// -- Fmcs + Event Bridge + Window (on GPUI scheduler)
 		cx.update(|app| {
-			// The event bridge will take this live subscription after seeding.
+			// get the tokio broadcast model change event
 			let changes = mm.subscribe_changes();
+
+			// build Fmc registry, and start event bridge
 			let fmcs = FmcRegistry::new(app, mm);
 			fmcs.spawn_event_bridge(app, changes);
+
+			// open root window
 			open_root_window(app, fmcs);
 		});
 	})

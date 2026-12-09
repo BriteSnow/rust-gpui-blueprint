@@ -21,8 +21,8 @@ debug = false
 [dependencies]
 # -- Async
 ## Note: Tokio used by GPUI, but tokio is use for Model layer and others later.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
-async-channel = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+crossfire = "3.1.12"
 # -- GPUI
 gpui-pre = "=0.3.15"
 gpui-pre-platform = { version = "=0.3.15", features = ["font-kit"] }
