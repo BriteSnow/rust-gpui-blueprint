@@ -154,7 +154,7 @@ async fn test_model_message_bmc_create_rejects_missing_chat() -> Result<()> {
 	// -- Check
 	assert!(matches!(
 		result,
-		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code == SQLITE_CONSTRAINT_FOREIGNKEY
+		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code.get() == SQLITE_CONSTRAINT_FOREIGNKEY
 	));
 
 	Ok(())
@@ -386,7 +386,7 @@ async fn test_model_subscribe_changes_skips_failed_and_zero_row_writes() -> Resu
 	// -- Check
 	assert!(matches!(
 		rejected,
-		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code == SQLITE_CONSTRAINT_FOREIGNKEY
+		Err(Error::Rusqlite(rusqlite::Error::SqliteFailure(err, _))) if err.extended_code.get() == SQLITE_CONSTRAINT_FOREIGNKEY
 	));
 	assert_eq!([missing_chat, missing_message, empty_chat, empty_message], [0; 4]);
 	assert!(matches!(changes.try_recv(), Err(TryRecvError::Empty)));
@@ -429,7 +429,10 @@ async fn test_model_started_write_publishes_after_waiter_is_cancelled() -> Resul
 	assert_eq!(timeout(deadline, changes.recv()).await??, ModelChange::ChatCreated(id));
 	assert_eq!(ChatBmc::get(&mm, id).await?.title, "Committed after cancellation");
 	drop(mm);
-	assert!(matches!(timeout(deadline, changes.recv()).await?, Err(RecvError::Closed)));
+	assert!(matches!(
+		timeout(deadline, changes.recv()).await?,
+		Err(RecvError::Closed)
+	));
 
 	Ok(())
 }

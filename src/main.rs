@@ -1,23 +1,17 @@
 // region:    --- Modules
 
-mod action;
-mod app;
-mod assets;
-mod comp;
 mod error;
 mod event;
-mod fmc;
-mod global;
+mod gui;
 #[allow(unused)]
 mod model;
 mod support;
-mod theme;
-mod view;
-mod win;
 
-// endregion: --- Modules
-use app::run_app;
+// Reexport the GUI modules so their existing `crate::<module>` paths keep resolving.
 pub use error::{Error, Result};
+// endregion: --- Modules
+use gui::run_app;
+pub use gui::{action, app, assets, comp, fmc, global, theme, view, win};
 
 fn main() {
 	run_app();
