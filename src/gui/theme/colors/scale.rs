@@ -1,4 +1,4 @@
-use crate::support::color::oklch;
+use crate::gui::support::color::oklch;
 use gpui::Hsla;
 
 /// Thirteen fixed ordinal steps, from 050 (lightest) to 950 (darkest).

@@ -5,7 +5,6 @@ mod event;
 mod gui;
 #[allow(unused)]
 mod model;
-mod support;
 
 // Reexport the GUI modules so their existing `crate::<module>` paths keep resolving.
 pub use error::{Error, Result};
