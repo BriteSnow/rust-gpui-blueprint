@@ -6,6 +6,10 @@ A blueprint for building Rust desktop apps with GPUI. Its mini apps demonstrate 
 
 Uses the official [GPUI 0.3.0](https://crates.io/crates/gpui) crate.
 
+See the [official GPUI documentation](https://gpui.rs).
+
+Before building on Linux, follow the [GPUI setup instructions for Linux](https://gpui.rs/docs/platforms/linux/).
+
 ## What's included
 
 - A mini app architecture backed by SQLite.
@@ -34,7 +38,7 @@ The project is under active development by [Jeremy Chone](https://youtube.com/je
 
 - Sending messages in Chat. The current demo is read-only and uses an in-memory SQLite database.
 
-- Connectivity across LLM providers and models.
+- Support for multiple LLM providers and models.
 
 - Patterns for interactive charts.
 
