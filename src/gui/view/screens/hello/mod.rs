@@ -1,7 +1,7 @@
 // region:    --- Modules
 
-mod main_view;
+mod screen_view;
 
-pub use main_view::HelloMainView;
+pub use screen_view::HelloScreenView;
 
 // endregion: --- Modules

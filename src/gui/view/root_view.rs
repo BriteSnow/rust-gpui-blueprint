@@ -1,4 +1,4 @@
-use super::screens::{ChatScreenView, HelloMainView};
+use super::screens::{ChatScreenView, HelloScreenView};
 use super::title_view::{MiniApp, TitleView};
 use crate::fmc::FmcRegistry;
 use crate::global::UiPrefsState;
@@ -10,7 +10,7 @@ const INNER_RADIUS: f32 = 12.;
 
 pub struct RootView {
 	// -- Subviews
-	hello: Entity<HelloMainView>,
+	hello: Entity<HelloScreenView>,
 	chat: Entity<ChatScreenView>,
 	title: Entity<TitleView>,
 }
@@ -19,7 +19,7 @@ pub struct RootView {
 impl RootView {
 	pub fn new(fmcs: FmcRegistry, cx: &mut Context<Self>) -> Self {
 		// -- Subviews
-		let hello = cx.new(HelloMainView::new);
+		let hello = cx.new(HelloScreenView::new);
 		let chat = cx.new(|cx| ChatScreenView::new(fmcs, cx));
 		let title = cx.new(|_| TitleView::default());
 		Self { hello, chat, title }
