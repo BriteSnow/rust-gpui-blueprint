@@ -1,31 +1,31 @@
-use super::chat_list_view::ChatListView;
-use super::chat_view::ChatView;
-use super::main_state::ChatMainState;
+use super::content_view::ChatContentView;
+use super::screen_state::ChatScreenState;
+use super::side_view::ChatSideView;
 use crate::fmc::FmcRegistry;
 use crate::model::Id;
 use crate::theme::ColorsExt as _;
 use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
 
-pub struct ChatMainView {
+pub struct ChatScreenView {
 	// -- States
-	state: Entity<ChatMainState>,
+	state: Entity<ChatScreenState>,
 
 	// -- Subviews
-	chat_list: Entity<ChatListView>,
-	chat: Entity<ChatView>,
+	chat_list: Entity<ChatSideView>,
+	chat: Entity<ChatContentView>,
 
 	_selection_subscription: Subscription,
 }
 
 /// Constructor
-impl ChatMainView {
+impl ChatScreenView {
 	pub fn new(fmcs: FmcRegistry, cx: &mut Context<Self>) -> Self {
 		// -- States
-		let state = cx.new(|cx| ChatMainState::new(fmcs.chats, fmcs.messages, cx));
+		let state = cx.new(|cx| ChatScreenState::new(fmcs.chats, fmcs.messages, cx));
 
 		// -- Subviews
-		let chat_list = cx.new(|_| ChatListView::new(state.clone()));
-		let chat = cx.new(|_| ChatView::new(state.clone()));
+		let chat_list = cx.new(|_| ChatSideView::new(state.clone()));
+		let chat = cx.new(|_| ChatContentView::new(state.clone()));
 		let selection_subscription = cx.subscribe(&chat_list, |this, _, event, cx| {
 			this.select_chat(event.0, cx);
 		});
@@ -40,7 +40,7 @@ impl ChatMainView {
 }
 
 /// Rendering
-impl Render for ChatMainView {
+impl Render for ChatScreenView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		div()
 			// -- Layout
@@ -58,7 +58,7 @@ impl Render for ChatMainView {
 }
 
 /// Selection
-impl ChatMainView {
+impl ChatScreenView {
 	fn select_chat(&mut self, id: Id, cx: &mut Context<Self>) {
 		self.state.update(cx, |state, cx| {
 			state.select_chat(id, cx);

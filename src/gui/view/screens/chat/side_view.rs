@@ -1,4 +1,4 @@
-use super::main_state::{ChatMainState, PaneStatus};
+use super::screen_state::{ChatScreenState, PaneStatus};
 use crate::model::{Chat, Id};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
@@ -7,25 +7,25 @@ use gpui::{
 	Styled, Window, div, px, relative,
 };
 
-pub struct ChatListView {
+pub struct ChatSideView {
 	// -- States
-	state: Entity<ChatMainState>,
+	state: Entity<ChatScreenState>,
 }
 
 pub(super) struct ChatSelected(pub(super) Id);
 
 /// Constructor
-impl ChatListView {
-	pub(super) fn new(state: Entity<ChatMainState>) -> Self {
+impl ChatSideView {
+	pub(super) fn new(state: Entity<ChatScreenState>) -> Self {
 		Self { state }
 	}
 }
 
 /// Selection events
-impl EventEmitter<ChatSelected> for ChatListView {}
+impl EventEmitter<ChatSelected> for ChatSideView {}
 
 /// Rendering
-impl Render for ChatListView {
+impl Render for ChatSideView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let state = self.state.read(cx);
 		let active_chat_id = state.active_chat_id();
@@ -55,8 +55,8 @@ impl Render for ChatListView {
 }
 
 /// Sub Divs
-impl ChatListView {
-	fn div_status(&self, state: &ChatMainState, cx: &Context<Self>) -> Option<impl IntoElement> {
+impl ChatSideView {
+	fn div_status(&self, state: &ChatScreenState, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let (label, can_retry) = match state.chats_status() {
 			PaneStatus::Loading => ("Loading chats...".into(), false),
 			PaneStatus::Ready if state.chats().is_empty() => ("No chats yet.".into(), false),

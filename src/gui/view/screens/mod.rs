@@ -3,7 +3,7 @@
 mod chat;
 mod hello;
 
-pub use chat::ChatMainView;
+pub use chat::ChatScreenView;
 pub use hello::HelloMainView;
 
 // endregion: --- Modules

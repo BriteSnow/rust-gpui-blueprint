@@ -1,4 +1,4 @@
-use super::main_state::{ChatMainState, PaneStatus};
+use super::screen_state::{ChatScreenState, PaneStatus};
 use crate::model::{Author, Message};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
@@ -7,20 +7,20 @@ use gpui::{
 	Window, div, px, relative,
 };
 
-pub struct ChatView {
+pub struct ChatContentView {
 	// -- States
-	state: Entity<ChatMainState>,
+	state: Entity<ChatScreenState>,
 }
 
 /// Constructor
-impl ChatView {
-	pub(super) fn new(state: Entity<ChatMainState>) -> Self {
+impl ChatContentView {
+	pub(super) fn new(state: Entity<ChatScreenState>) -> Self {
 		Self { state }
 	}
 }
 
 /// Rendering
-impl Render for ChatView {
+impl Render for ChatContentView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let state = self.state.read(cx);
 
@@ -44,8 +44,8 @@ impl Render for ChatView {
 }
 
 /// Sub Divs
-impl ChatView {
-	fn div_messages(&self, state: &ChatMainState, cx: &Context<Self>) -> impl IntoElement {
+impl ChatContentView {
+	fn div_messages(&self, state: &ChatScreenState, cx: &Context<Self>) -> impl IntoElement {
 		div()
 			// -- Identity
 			.id("chat-messages")
@@ -63,7 +63,7 @@ impl ChatView {
 			.children(state.active_messages().iter().map(|message| self.div_message(message, cx)))
 	}
 
-	fn div_status(&self, state: &ChatMainState, cx: &Context<Self>) -> Option<impl IntoElement> {
+	fn div_status(&self, state: &ChatScreenState, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let (label, can_retry) = match state.messages_status() {
 			PaneStatus::Loading => ("Loading messages...".into(), false),
 			PaneStatus::Ready if state.active_chat_id().is_none() => ("No chat selected.".into(), false),
