@@ -70,6 +70,14 @@ impl InputState {
 	}
 }
 
+/// Programmatic editing
+impl InputState {
+	/// Replaces the full draft without applying the current selection or IME range.
+	pub fn set_value(&mut self, value: &str, cx: &mut Context<Self>) {
+		self.replace_text(Some(0..self.value.len()), value, cx);
+	}
+}
+
 /// Action handlers
 impl InputState {
 	pub(super) fn left(&mut self, _: &keys::Left, _win: &mut Window, cx: &mut Context<Self>) {

@@ -1,40 +1,66 @@
-use super::screen_state::{ChatScreenState, PaneStatus};
+//! Owns the chat list and selection, and reports selection changes to the screen.
+
+use crate::fmc::{ChatEvent, ChatFmc};
 use crate::model::{Chat, Id};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement,
-	Styled, Window, div, px, relative,
+	Styled, Subscription, Window, div, px,
 };
 
+/// Sidebar data, selection, and chat list rendering.
 pub struct ChatSideView {
 	// -- States
-	state: Entity<ChatScreenState>,
+	chat_fmc: Entity<ChatFmc>,
+	chats: Vec<Chat>,
+	selected: Option<Id>,
+	status: PaneStatus,
+	generation: u64,
+	_subs: [Subscription; 1],
 }
 
-pub(super) struct ChatSelected(pub(super) Id);
+/// Reports selection, including when a refresh leaves no conversation to display.
+#[derive(Clone, Copy)]
+pub(super) enum ChatSideEvent {
+	Selected(Option<Id>),
+}
+
+enum PaneStatus {
+	Loading,
+	Ready,
+	Failed(String),
+}
 
 /// Constructor
 impl ChatSideView {
-	pub(super) fn new(state: Entity<ChatScreenState>) -> Self {
-		Self { state }
+	/// Starts the list query and refreshes after committed chat changes.
+	pub(super) fn new(chat_fmc: Entity<ChatFmc>, cx: &mut Context<Self>) -> Self {
+		let subscription = cx.subscribe(&chat_fmc, |this, _, _: &ChatEvent, cx| this.reload_chats(cx));
+		let mut this = Self {
+			chat_fmc,
+			chats: Vec::new(),
+			selected: None,
+			status: PaneStatus::Ready,
+			generation: 0,
+			_subs: [subscription],
+		};
+		this.reload_chats(cx);
+		this
 	}
 }
 
 /// Selection events
-impl EventEmitter<ChatSelected> for ChatSideView {}
+impl EventEmitter<ChatSideEvent> for ChatSideView {}
 
 /// Rendering
 impl Render for ChatSideView {
 	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let state = self.state.read(cx);
-		let active_chat_id = state.active_chat_id();
+		let active_chat_id = self.selected;
 
 		div()
 			// -- Layout
-			.w(relative(0.30))
-			.min_w(px(156.))
-			.max_w(px(250.))
+			.w(px(200.))
 			.flex_none()
 			.flex()
 			.flex_col()
@@ -44,10 +70,9 @@ impl Render for ChatSideView {
 			// -- Style
 			.bg(cx.colors().side_bar.bkg)
 			// -- Content
-			.children(self.div_status(state, cx))
+			.children(self.div_status(cx))
 			.children(
-				state
-					.chats()
+				self.chats
 					.iter()
 					.map(|chat| self.div_chat_row(chat, Some(chat.id) == active_chat_id, cx)),
 			)
@@ -56,10 +81,10 @@ impl Render for ChatSideView {
 
 /// Sub Divs
 impl ChatSideView {
-	fn div_status(&self, state: &ChatScreenState, cx: &Context<Self>) -> Option<impl IntoElement> {
-		let (label, can_retry) = match state.chats_status() {
+	fn div_status(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+		let (label, can_retry) = match &self.status {
 			PaneStatus::Loading => ("Loading chats...".into(), false),
-			PaneStatus::Ready if state.chats().is_empty() => ("No chats yet.".into(), false),
+			PaneStatus::Ready if self.chats.is_empty() => ("No chats yet.".into(), false),
 			PaneStatus::Ready => return None,
 			PaneStatus::Failed(error) => (format!("Could not load chats: {error}"), true),
 		};
@@ -83,7 +108,7 @@ impl ChatSideView {
 							.child("Retry")
 							// -- Behavior
 							.on_click(cx.listener(|this, _, _, cx| {
-								this.state.update(cx, |state, cx| state.reload_chats(cx));
+								this.reload_chats(cx);
 							})),
 					)
 				}),
@@ -114,6 +139,59 @@ impl ChatSideView {
 			// -- Content
 			.child(chat.title.clone())
 			// -- Behavior
-			.on_click(cx.listener(move |_, _, _, cx| cx.emit(ChatSelected(id))))
+			.on_click(cx.listener(move |this, _, _, cx| {
+				if this.chats.iter().any(|chat| chat.id == id) && this.set_selected(Some(id), cx) {
+					cx.notify();
+				}
+			}))
 	}
 }
+
+// region:    --- Support
+
+/// List refresh and selection reconciliation
+impl ChatSideView {
+	fn reload_chats(&mut self, cx: &mut Context<Self>) {
+		self.generation += 1;
+		let generation = self.generation;
+		self.status = PaneStatus::Loading;
+		let task = self.chat_fmc.read(cx).list(None, cx);
+		cx.notify();
+
+		cx.spawn(async move |this, cx| {
+			let result = task.await;
+			let _ = this.update(cx, |this, cx| {
+				if this.generation != generation {
+					return;
+				}
+
+				this.status = match result {
+					Ok(chats) => {
+						this.chats = chats;
+						let selected = this
+							.selected
+							.filter(|id| this.chats.iter().any(|chat| chat.id == *id))
+							.or_else(|| this.chats.first().map(|chat| chat.id));
+						this.set_selected(selected, cx);
+						PaneStatus::Ready
+					}
+					Err(error) => PaneStatus::Failed(error.to_string()),
+				};
+				cx.notify();
+			});
+		})
+		.detach();
+	}
+
+	fn set_selected(&mut self, selected: Option<Id>, cx: &mut Context<Self>) -> bool {
+		if self.selected == selected {
+			return false;
+		}
+
+		self.selected = selected;
+		cx.emit(ChatSideEvent::Selected(selected));
+		true
+	}
+}
+
+// endregion: --- Support

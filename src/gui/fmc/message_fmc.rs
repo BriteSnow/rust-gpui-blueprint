@@ -1,4 +1,4 @@
-use crate::model::{Id, Message, MessageBmc, ModelManager, Result};
+use crate::model::{Id, Message, MessageBmc, MessageForCreate, ModelManager, Result};
 use gpui::{App, AppContext, EventEmitter, Task};
 
 pub struct MessageFmc {
@@ -24,6 +24,15 @@ impl MessageFmc {
 	pub fn list_for_chat(&self, chat_id: Id, limit: Option<u32>, app: &App) -> Task<Result<Vec<Message>>> {
 		let mm = self.mm.clone();
 		app.background_spawn(async move { MessageBmc::list_for_chat(&mm, chat_id, limit).await })
+	}
+}
+
+/// Commands
+impl MessageFmc {
+	/// Persists a message; the backend publishes the change after the write.
+	pub fn create(&self, input: MessageForCreate, app: &App) -> Task<Result<Id>> {
+		let mm = self.mm.clone();
+		app.background_spawn(async move { MessageBmc::create(&mm, input).await })
 	}
 }
 

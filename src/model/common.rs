@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 // region:    --- Types
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Display, From, SqliteFromValue, SqliteToValue)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Display, From, SqliteFromValue, SqliteToValue)]
 pub struct Id(Uuid);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, From, SqliteFromValue, SqliteToValue)]

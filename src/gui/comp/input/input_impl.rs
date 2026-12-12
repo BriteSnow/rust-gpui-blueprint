@@ -2,6 +2,7 @@ use super::InputState;
 use super::input_keys::INPUT_KEY_CONTEXT;
 use super::input_text::InputText;
 use crate::theme::ColorsExt as _;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	App, Context, CursorStyle, Entity, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
 	ParentElement as _, RenderOnce, Styled as _, Window, div,
@@ -13,12 +14,22 @@ const SELECTION_OPACITY: f32 = 0.35;
 #[derive(IntoElement)]
 pub struct Input {
 	state: Entity<InputState>,
+	borderless: bool,
 }
 
 /// Constructor
 impl Input {
 	pub fn new(state: &Entity<InputState>) -> Self {
-		Self { state: state.clone() }
+		Self {
+			state: state.clone(),
+			borderless: false,
+		}
+	}
+
+	/// Leaves the border and its focus styling to the enclosing container.
+	pub fn borderless(mut self) -> Self {
+		self.borderless = true;
+		self
 	}
 }
 
@@ -50,8 +61,7 @@ impl RenderOnce for Input {
 			.py_1()
 			// -- Style
 			.bg(background)
-			.border_1()
-			.border_color(border_color)
+			.when(!self.borderless, |el| el.border_1().border_color(border_color))
 			.rounded_md()
 			.text_color(text_color)
 			.cursor(CursorStyle::IBeam)

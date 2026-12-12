@@ -1,40 +1,42 @@
+//! Routes sidebar selection events to the conversation without sharing screen state.
+
 use super::content_view::ChatContentView;
-use super::screen_state::ChatScreenState;
-use super::side_view::ChatSideView;
+use super::side_view::{ChatSideEvent, ChatSideView};
 use crate::fmc::FmcRegistry;
 use crate::model::Id;
 use crate::theme::ColorsExt as _;
 use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
 
+/// Composes the sidebar and content and keeps their communication one-way.
 pub struct ChatScreenView {
 	// -- States
-	state: Entity<ChatScreenState>,
 
 	// -- Subviews
-	chat_list: Entity<ChatSideView>,
-	chat: Entity<ChatContentView>,
+	side: Entity<ChatSideView>,
+	content: Entity<ChatContentView>,
 
-	_selection_subscription: Subscription,
+	_subs: [Subscription; 1],
 }
 
 /// Constructor
 impl ChatScreenView {
+	/// Connects the owning views without exposing either one's data to the other.
 	pub fn new(fmcs: FmcRegistry, cx: &mut Context<Self>) -> Self {
 		// -- States
-		let state = cx.new(|cx| ChatScreenState::new(fmcs.chats, fmcs.messages, cx));
+		let FmcRegistry { chats, messages } = fmcs;
 
 		// -- Subviews
-		let chat_list = cx.new(|_| ChatSideView::new(state.clone()));
-		let chat = cx.new(|_| ChatContentView::new(state.clone()));
-		let selection_subscription = cx.subscribe(&chat_list, |this, _, event, cx| {
-			this.select_chat(event.0, cx);
+		let side = cx.new(|cx| ChatSideView::new(chats, cx));
+		let content = cx.new(|cx| ChatContentView::new(messages, cx));
+		let selection_subscription = cx.subscribe(&side, |this, _, event, cx| {
+			let ChatSideEvent::Selected(id) = *event;
+			this.select_chat(id, cx);
 		});
 
 		Self {
-			state,
-			chat_list,
-			chat,
-			_selection_subscription: selection_subscription,
+			side,
+			content,
+			_subs: [selection_subscription],
 		}
 	}
 }
@@ -52,16 +54,14 @@ impl Render for ChatScreenView {
 			.text_color(cx.colors().chat.txt)
 			.text_sm()
 			// -- Content
-			.child(self.chat_list.clone())
-			.child(self.chat.clone())
+			.child(self.side.clone())
+			.child(self.content.clone())
 	}
 }
 
 /// Selection
 impl ChatScreenView {
-	fn select_chat(&mut self, id: Id, cx: &mut Context<Self>) {
-		self.state.update(cx, |state, cx| {
-			state.select_chat(id, cx);
-		});
+	fn select_chat(&mut self, id: Option<Id>, cx: &mut Context<Self>) {
+		self.content.update(cx, |content, cx| content.set_chat(id, cx));
 	}
 }
