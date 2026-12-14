@@ -1,6 +1,5 @@
 use crate::action::{bind_color_mode_shortcut, bind_zoom_shortcuts};
 use crate::assets::AppAssets;
-use crate::comp::bind_input_keys;
 use crate::fmc::FmcRegistry;
 use crate::global::UiPrefsState;
 use crate::model::{self, ModelManager, dev_seed_db};
@@ -45,7 +44,6 @@ fn start_app(app: &mut App, tokio_rt_handle: Handle) {
 	ThemeColors::init(app);
 	bind_zoom_shortcuts(app);
 	bind_color_mode_shortcut(app);
-	bind_input_keys(app);
 
 	// -- Model Handoff to UI
 	app.spawn(async move |cx| {
