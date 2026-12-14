@@ -2,7 +2,11 @@
 
 use crate::fmc::{MessageEvent, MessageFmc};
 use crate::model::{Author, Id, Message, MessageForCreate, Result};
+use crate::comp::Timer;
 use gpui::{Context, Entity, Subscription, Task};
+use std::time::Duration;
+
+pub(super) const CHAT_INDICATOR_DELAY: Duration = Duration::from_millis(300);
 
 /// Message data shared by the content subtree, scoped by the content view.
 pub(super) struct ChatContentState {
@@ -12,6 +16,7 @@ pub(super) struct ChatContentState {
 	status: PaneStatus,
 	// Also advances on refresh, so an older reply cannot replace a newer snapshot.
 	generation: u64,
+	loading_timer: Option<Timer>,
 	_subs: [Subscription; 1],
 }
 
@@ -40,6 +45,7 @@ impl ChatContentState {
 			messages: Vec::new(),
 			status: PaneStatus::Ready,
 			generation: 0,
+			loading_timer: None,
 			_subs: [subscription],
 		}
 	}
@@ -56,6 +62,11 @@ impl ChatContentState {
 	pub(super) fn messages_status(&self) -> &PaneStatus {
 		&self.status
 	}
+
+	/// Returns whether the loading delay has elapsed.
+	pub(super) fn show_loading(&self) -> bool {
+		self.loading_timer.as_ref().is_some_and(Timer::is_elapsed)
+	}
 }
 
 /// Conversation operations
@@ -68,6 +79,7 @@ impl ChatContentState {
 
 		self.chat_id = chat_id;
 		self.generation += 1;
+		self.loading_timer = None;
 		self.messages.clear();
 		self.status = PaneStatus::Ready;
 
@@ -87,6 +99,7 @@ impl ChatContentState {
 		self.generation += 1;
 		let generation = self.generation;
 		self.status = PaneStatus::Loading;
+		self.loading_timer = Some(Timer::new(CHAT_INDICATOR_DELAY, cx));
 		let task = self.message_fmc.read(cx).list_for_chat(chat_id, None, cx);
 		cx.notify();
 
@@ -97,6 +110,7 @@ impl ChatContentState {
 					return;
 				}
 
+				state.loading_timer = None;
 				state.status = match result {
 					Ok(messages) => {
 						state.messages = messages;

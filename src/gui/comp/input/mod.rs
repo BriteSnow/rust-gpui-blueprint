@@ -1,3 +1,5 @@
+//! Single-line text input component, including its editing state, rendering, and key bindings.
+
 // region:    --- Modules
 
 mod input_impl;

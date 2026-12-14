@@ -1,8 +1,9 @@
 //! Owns conversation selection and routes submissions from the prompt to message state.
 
-use super::content_state::{ChatContentState, PaneStatus};
+use super::content_state::{ChatContentState, PaneStatus, CHAT_INDICATOR_DELAY};
 use super::messages_view::ChatMessagesView;
 use super::prompt_view::{ChatPromptEvent, ChatPromptView};
+use crate::comp::Timer;
 use crate::fmc::MessageFmc;
 use crate::model::{Author, Id, Message};
 use crate::theme::ColorsExt as _;
@@ -30,7 +31,7 @@ pub struct ChatContentView {
 
 /// Retains failed text under its original chat even if the user navigates away.
 enum SendStatus {
-	Pending,
+	Pending { timer: Timer },
 	Failed { text: String, error: String },
 }
 
@@ -134,7 +135,8 @@ impl ChatMessagesView {
 
 	fn div_status(&self, state: &ChatContentState, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let (label, can_retry) = match state.messages_status() {
-			PaneStatus::Loading => ("".into(), false), // for loading, no display for now, because flicker and speed is ok
+			PaneStatus::Loading if !state.show_loading() => return None, // for loading, no display for now, because flicker and speed is ok
+			PaneStatus::Loading => ("Loading messages...".into(), false),
 			PaneStatus::Ready if state.active_messages().is_empty() => ("No messages yet.".into(), false),
 			PaneStatus::Ready => return None,
 			PaneStatus::Failed(error) => (format!("Could not load messages: {error}"), true),
@@ -270,14 +272,19 @@ impl ChatContentView {
 		let Some(chat_id) = self.chat_id else {
 			return;
 		};
-		if matches!(self.sends.get(&chat_id), Some(SendStatus::Pending)) {
+		if matches!(self.sends.get(&chat_id), Some(SendStatus::Pending { .. })) {
 			return;
 		}
 
 		let Some(task) = self.state.update(cx, |state, cx| state.send_message(text.clone(), cx)) else {
 			return;
 		};
-		self.sends.insert(chat_id, SendStatus::Pending);
+		self.sends.insert(
+			chat_id,
+			SendStatus::Pending {
+				timer: Timer::new(CHAT_INDICATOR_DELAY, cx),
+			},
+		);
 		self.sync_prompt(cx);
 		cx.notify();
 
@@ -313,7 +320,8 @@ impl ChatContentView {
 	fn div_send_status(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let status = self.sends.get(&self.chat_id?)?;
 		let (label, failed_text) = match status {
-			SendStatus::Pending => ("Sending message...".into(), None),
+			SendStatus::Pending { timer } if !timer.is_elapsed() => return None,
+			SendStatus::Pending { .. } => ("Sending message...".into(), None),
 			SendStatus::Failed { text, error } => (format!("Could not send message: {error}"), Some(text.clone())),
 		};
 		let chat_id = self.chat_id;
