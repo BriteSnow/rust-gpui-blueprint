@@ -1,7 +1,7 @@
 [package]
 name = "gpui-blueprint"
-version = "0.1.0"
-# publish = false # WIP. Set to true, or comment/delete for release
+version = "0.1.1"
+publish = false # WIP. Set to true, or comment/delete for release
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Blueprint app for building desktop apps with Rust GPUI — layered Bmc/Fmc/State/View architecture, theming, SQLite, and Tokio."
