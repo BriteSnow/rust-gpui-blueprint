@@ -1,6 +1,6 @@
 //! Owns conversation selection and routes submissions from the prompt to message state.
 
-use super::content_state::{ChatContentState, PaneStatus, CHAT_INDICATOR_DELAY};
+use super::content_state::{CHAT_INDICATOR_DELAY, ChatContentState, PaneStatus};
 use super::messages_view::ChatMessagesView;
 use super::prompt_view::{ChatPromptEvent, ChatPromptView};
 use crate::comp::Timer;
@@ -10,7 +10,7 @@ use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	AppContext, Context, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render,
-	StatefulInteractiveElement, Styled, Subscription, Window, div, px, relative, transparent_black,
+	StatefulInteractiveElement, Styled, Subscription, Window, div, px, relative, rems, transparent_black,
 };
 use gpui_component::input::Input;
 use std::collections::HashMap;
@@ -212,17 +212,17 @@ impl ChatPromptView {
 		div()
 			// -- Layout
 			.flex_none()
-			.h(px(48.))
+			.h(rems(2.4))
 			.flex()
 			.items_center()
 			.justify_between()
-			.gap(px(8.))
-			.px(px(12.))
+			.gap(rems(0.4))
+			.px(rems(0.6))
 			// -- Style
 			.bg(colors.bkg_composer)
 			.border_1()
 			.border_color(border_color)
-			.rounded(px(12.))
+			.rounded(rems(0.6))
 			.text_color(colors.txt_composer_placeholder)
 			// -- Content
 			.child(
@@ -240,11 +240,11 @@ impl ChatPromptView {
 					// -- Identity
 					.id("send-message")
 					// -- Layout
-					.h(px(26.))
+					.h(rems(1.3))
 					.flex_none()
 					.flex()
 					.items_center()
-					.px(px(8.))
+					.px(rems(0.4))
 					// -- Style
 					.rounded_full()
 					.bg(colors.bkg_send.opacity(if can_submit { 1. } else { 0.45 }))

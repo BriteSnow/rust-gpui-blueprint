@@ -9,6 +9,10 @@ use gpui::{
 	Styled, Subscription, Window, div, px,
 };
 
+const SIDEBAR_WIDTH_IN_REMS: f32 = 8.;
+const SIDEBAR_MIN_WIDTH_PX: f32 = 200.;
+const SIDEBAR_MAX_WIDTH_PX: f32 = 320.;
+
 /// Sidebar data, selection, and chat list rendering.
 pub struct ChatSideView {
 	// -- States
@@ -55,12 +59,15 @@ impl EventEmitter<ChatSideEvent> for ChatSideView {}
 
 /// Rendering
 impl Render for ChatSideView {
-	fn render(&mut self, _win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+	fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let active_chat_id = self.selected;
+		let sidebar_width = (win.rem_size() * SIDEBAR_WIDTH_IN_REMS)
+			.max(px(SIDEBAR_MIN_WIDTH_PX))
+			.min(px(SIDEBAR_MAX_WIDTH_PX));
 
 		div()
 			// -- Layout
-			.w(px(200.))
+			.w(sidebar_width)
 			.flex_none()
 			.flex()
 			.flex_col()
