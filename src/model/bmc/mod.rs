@@ -1,3 +1,5 @@
+//! Database model components for chat and message operations.
+
 // region:    --- Modules
 
 mod base;

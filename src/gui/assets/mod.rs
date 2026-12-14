@@ -1,3 +1,5 @@
+//! Application visual assets, including icons and their registry.
+
 // region:    --- Modules
 
 mod app_assets;

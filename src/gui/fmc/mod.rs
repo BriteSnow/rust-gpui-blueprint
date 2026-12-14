@@ -1,3 +1,5 @@
+//! Feature model controllers and registry for chat and message GUI events.
+
 // region:    --- Modules
 
 mod chat_fmc;

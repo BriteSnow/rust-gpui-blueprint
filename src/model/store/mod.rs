@@ -1,3 +1,5 @@
+//! Database connections, schema, and development seed data for the model layer.
+
 // region:    --- Modules
 
 mod db;

@@ -1,3 +1,5 @@
+//! GUI application modules for actions, components, views, themes, and assets.
+
 // region:    --- Modules
 mod support;
 

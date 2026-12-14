@@ -1,3 +1,5 @@
+//! Reusable GUI components, including visual controls and state-only behavior.
+
 // region:    --- Modules
 
 mod timer;

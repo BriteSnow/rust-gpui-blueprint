@@ -1,3 +1,5 @@
+//! Shared database and field-preparation helpers for model components.
+
 // region:    --- Modules
 
 mod crud_fns;

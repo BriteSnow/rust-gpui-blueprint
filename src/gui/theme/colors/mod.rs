@@ -1,3 +1,5 @@
+//! Theme color schemes, scales, and semantic color groups used by GUI components.
+
 // region:    --- Modules
 
 mod color_scheme;

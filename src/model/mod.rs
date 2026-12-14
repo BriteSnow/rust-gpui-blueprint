@@ -1,3 +1,5 @@
+//! Application data-model APIs for chats, messages, persistence, and change notifications.
+
 // region:    --- Modules
 
 mod bmc;

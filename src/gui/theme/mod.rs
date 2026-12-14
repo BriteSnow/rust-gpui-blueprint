@@ -1,3 +1,5 @@
+//! GUI theme modes, colors, and component-specific theme configuration.
+
 // region:    --- Modules
 
 mod colors;

@@ -1,3 +1,5 @@
+//! GUI actions for changing color mode and adjusting interface zoom.
+
 // region:    --- Modules
 
 mod color_mode;

@@ -1,3 +1,5 @@
+//! The introductory hello screen view.
+
 // region:    --- Modules
 
 mod screen_view;

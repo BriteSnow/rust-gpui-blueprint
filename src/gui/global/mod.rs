@@ -1,3 +1,5 @@
+//! Shared GUI state that applies across views, including user interface preferences.
+
 // region:    --- Modules
 
 mod ui_prefs_state;
