@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT or Apache"
 repository = "https://github.com/britesnow/rust-gpui-blueprint"
+keywords = ["gpui", "gui", "blueprint", "desktop", "template"]
+categories = ["gui"]
+authors = ["Jeremy Chone"]
 
 [lints.rust]
 unsafe_code = "forbid"

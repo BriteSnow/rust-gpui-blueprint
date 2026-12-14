@@ -1,49 +1,53 @@
 # Rust GPUI Blueprint
 
-A blueprint for building Rust desktop apps with GPUI. Its mini apps demonstrate reusable patterns for UI, state, and storage.
+A practical blueprint for Rust desktop apps built with [GPUI 0.3](https://crates.io/crates/gpui) and [gpui-component](https://crates.io/crates/gpui-component).
 
-## GPUI version
+It focuses on scalable structure, reusable UI patterns, custom components, and theming.
 
-Uses the official [GPUI 0.3.0](https://crates.io/crates/gpui) crate.
+**Tip:** Give this repo to your AI agent and ask it to extract the patterns you need.
 
-See the [official GPUI documentation](https://gpui.rs).
+## The gist
 
-Before building on Linux, follow the [GPUI setup instructions for Linux](https://gpui.rs/docs/platforms/linux/).
+```
+Bmc (plain Rust + SQLite on Tokio) → Fmc (GPUI, typed events) → State (display cache) → View (render)
+```
 
-## What's included
+- **GPUI** runs the app and rendering; **gpui-component** provides the building blocks, styled with the app's own palette.
+- **BMCs** (Backend Model Controllers) are plain Rust and own model operations and SQLite access. Blocking DB work runs on Tokio.
+- **FMCs** (Frontend Model Controllers) bridge models and UI with typed change events.
+- **States** cache what's displayed; **Views** render it and never query the database.
+- Events go up, calls go down; sibling views never talk directly.
+- **Demos:** Hello, and a read-only Chat (in-memory SQLite for now).
 
-- A mini app architecture backed by SQLite.
+## Code map
 
-- Hello and Chat demos. Chat displays stored conversations and messages.
+```
+src/
+├── main.rs              entry point, module wiring
+├── gui/                 everything GPUI
+│   ├── app/             startup and runtime (Tokio + GPUI)
+│   ├── action/          color-mode and zoom actions
+│   ├── assets/          app assets, icon registry
+│   ├── comp/            reusable components
+│   ├── fmc/             chat/message controllers, FmcRegistry
+│   ├── global/          UI preferences (zoom, color mode)
+│   ├── theme/           color scales, schemes, component styling
+│   ├── view/            root and title views, screens/
+│   └── win/             window positioning
+└── model/               data and persistence (no GPUI)
+    ├── bmc/             chat/message DB operations
+    ├── entities/        chat/message types (create/update data)
+    ├── store/           SQLite connection, schema, dev seed
+    ├── change.rs        change events (broadcast bus)
+    └── model_manager.rs model access and coordination
+```
 
-- App-wide preferences and light and dark themes.
+Built following the [rust10x](https://rust10x.com) best practices.
 
-- Global keyboard shortcuts for zooming.
+## Run
 
-## SQLite and the BMC/FMC pattern
+```sh
+cargo run
+```
 
-- **Backend Model Controllers (BMCs):** Plain Rust APIs with no GPUI dependency. The SQLite store runs blocking database work on Tokio.
-
-- **Frontend Model Controllers (FMCs):** GPUI entities that expose model operations to the UI and forward committed changes as typed events.
-
-- **State and views:** State subscribes to events, caches displayed data, and notifies GPUI when a pane needs to redraw. Views render from state without querying the database.
-
-- **Scheduling:** Tokio handles blocking database work, while the GPUI scheduler handles UI updates and rendering.
-
-## Work in progress
-
-The project is under active development by [Jeremy Chone](https://youtube.com/jeremychone) from [BriteSnow](https://britesnow.com).
-
-## Coming soon
-
-- Sending messages in Chat. The current demo is read-only and uses an in-memory SQLite database.
-
-- Support for multiple LLM providers and models.
-
-- Patterns for interactive charts.
-
-- Patterns for building application settings.
-
-## Run the demo
-
-Run the demo from the repository root with `cargo run`.
+On Linux, see the [GPUI platform setup](https://gpui.rs/docs/platforms/linux/). For the APIs, see the [GPUI docs](https://gpui.rs).

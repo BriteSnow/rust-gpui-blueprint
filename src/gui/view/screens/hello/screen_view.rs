@@ -6,7 +6,7 @@ use gpui::{
 use gpui_component::input::{Input, InputState};
 
 const HOME_INSET_Y: f32 = 6.;
-const DEFAULT_GREETING: &str = "Hello from MiniView";
+const DEFAULT_GREETING: &str = "Hello World";
 
 pub struct HelloScreenView {
 	// -- States
