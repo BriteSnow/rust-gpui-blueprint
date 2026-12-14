@@ -3,7 +3,7 @@ use gpui::{App, KeyBinding, actions};
 pub(super) const INPUT_KEY_CONTEXT: &str = "Input";
 
 actions!(
-	input,
+	blueprint_input,
 	[
 		Backspace,
 		Delete,

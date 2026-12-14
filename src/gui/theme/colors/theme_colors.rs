@@ -1,4 +1,5 @@
 use super::{BaseColors, ChatColors, ColorScheme, SideBarColors};
+use super::super::component_theme::apply_component_theme;
 use crate::global::UiPrefsState;
 use gpui::{App, Global};
 
@@ -40,6 +41,7 @@ impl ThemeColors {
 
 	pub fn set_scheme(app: &mut App, scheme: &ColorScheme) {
 		app.set_global(Self::from_scheme(scheme));
+		apply_component_theme(app, scheme);
 		UiPrefsState::apply(app);
 	}
 }

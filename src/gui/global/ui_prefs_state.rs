@@ -1,4 +1,4 @@
-use crate::theme::{ColorScheme, ThemeColors, ThemeMode};
+use crate::theme::{ColorScheme, ThemeColors, ThemeMode, apply_component_rem_size};
 use gpui::{App, BorrowAppContext as _, Global, Pixels, px};
 // use gpui_component::{Theme, ThemeMode};
 
@@ -96,6 +96,8 @@ impl UiPrefsState {
 		// let rem_size = Self::rem_size(app);
 		// Theme::global_mut(app).font_size = rem_size;
 
+		let rem_size = Self::rem_size(app);
+		apply_component_rem_size(app, rem_size);
 		app.refresh_windows();
 	}
 

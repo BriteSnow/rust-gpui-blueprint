@@ -21,16 +21,16 @@ pub struct ChatScreenView {
 /// Constructor
 impl ChatScreenView {
 	/// Connects the owning views without exposing either one's data to the other.
-	pub fn new(fmcs: FmcRegistry, cx: &mut Context<Self>) -> Self {
+	pub fn new(fmcs: FmcRegistry, win: &mut Window, cx: &mut Context<Self>) -> Self {
 		// -- States
 		let FmcRegistry { chats, messages } = fmcs;
 
 		// -- Subviews
 		let side = cx.new(|cx| ChatSideView::new(chats, cx));
-		let content = cx.new(|cx| ChatContentView::new(messages, cx));
-		let selection_subscription = cx.subscribe(&side, |this, _, event, cx| {
+		let content = cx.new(|cx| ChatContentView::new(messages, win, cx));
+		let selection_subscription = cx.subscribe_in(&side, win, |this, _, event, win, cx| {
 			let ChatSideEvent::Selected(id) = *event;
-			this.select_chat(id, cx);
+			this.select_chat(id, win, cx);
 		});
 
 		Self {
@@ -61,7 +61,7 @@ impl Render for ChatScreenView {
 
 /// Selection
 impl ChatScreenView {
-	fn select_chat(&mut self, id: Option<Id>, cx: &mut Context<Self>) {
-		self.content.update(cx, |content, cx| content.set_chat(id, cx));
+	fn select_chat(&mut self, id: Option<Id>, win: &mut Window, cx: &mut Context<Self>) {
+		self.content.update(cx, |content, cx| content.set_chat(id, win, cx));
 	}
 }

@@ -3,16 +3,15 @@
 use super::content_state::{ChatContentState, PaneStatus};
 use super::messages_view::ChatMessagesView;
 use super::prompt_view::{ChatPromptEvent, ChatPromptView};
-use crate::comp::Input;
 use crate::fmc::MessageFmc;
 use crate::model::{Author, Id, Message};
 use crate::theme::ColorsExt as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
 	AppContext, Context, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render,
-	StatefulInteractiveElement,
-	Styled, Subscription, Window, div, px, relative,
+	StatefulInteractiveElement, Styled, Subscription, Window, div, px, relative, transparent_black,
 };
+use gpui_component::input::Input;
 use std::collections::HashMap;
 
 /// Coordinates the selected conversation, its draft, and delivery feedback.
@@ -38,13 +37,13 @@ enum SendStatus {
 /// Constructor
 impl ChatContentView {
 	/// Builds the content subtree and routes prompt events into the selected chat.
-	pub(super) fn new(message_fmc: Entity<MessageFmc>, cx: &mut Context<Self>) -> Self {
+	pub(super) fn new(message_fmc: Entity<MessageFmc>, win: &mut Window, cx: &mut Context<Self>) -> Self {
 		// -- States
 		let state = cx.new(|cx| ChatContentState::new(message_fmc, cx));
 
 		// -- Subviews
 		let messages = cx.new(|_| ChatMessagesView::new(state.clone()));
-		let prompt = cx.new(ChatPromptView::new);
+		let prompt = cx.new(|cx| ChatPromptView::new(win, cx));
 		let subscription = cx.subscribe(&prompt, |this, _, event: &ChatPromptEvent, cx| {
 			let ChatPromptEvent::Submit(text) = event;
 			this.send_message(text.clone(), cx);
@@ -65,13 +64,13 @@ impl ChatContentView {
 /// Selection
 impl ChatContentView {
 	/// Switches the query scope and restores the draft belonging to the new chat.
-	pub(super) fn set_chat(&mut self, chat_id: Option<Id>, cx: &mut Context<Self>) {
+	pub(super) fn set_chat(&mut self, chat_id: Option<Id>, win: &mut Window, cx: &mut Context<Self>) {
 		if self.chat_id == chat_id {
 			return;
 		}
 
 		let draft = chat_id.and_then(|id| self.drafts.remove(&id)).unwrap_or_default();
-		let previous = self.prompt.update(cx, |prompt, cx| prompt.replace_draft(&draft, cx));
+		let previous = self.prompt.update(cx, |prompt, cx| prompt.replace_draft(&draft, win, cx));
 		if let Some(id) = self.chat_id
 			&& !previous.is_empty()
 		{
@@ -135,7 +134,7 @@ impl ChatMessagesView {
 
 	fn div_status(&self, state: &ChatContentState, cx: &Context<Self>) -> Option<impl IntoElement> {
 		let (label, can_retry) = match state.messages_status() {
-			PaneStatus::Loading => ("Loading messages...".into(), false),
+			PaneStatus::Loading => ("".into(), false), // for loading, no display for now, because flicker and speed is ok
 			PaneStatus::Ready if state.active_messages().is_empty() => ("No messages yet.".into(), false),
 			PaneStatus::Ready => return None,
 			PaneStatus::Failed(error) => (format!("Could not load messages: {error}"), true),
@@ -232,7 +231,7 @@ impl ChatPromptView {
 					// -- Style
 					.truncate()
 					// -- Content
-					.child(Input::new(&self.input).borderless()),
+					.child(Input::new(&self.input).appearance(false).border_0().bg(transparent_black())),
 			)
 			.child(
 				div()
@@ -252,7 +251,7 @@ impl ChatPromptView {
 					// -- Content
 					.child("Send")
 					// -- Behavior
-					.on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+					.on_click(cx.listener(|this, _, win, cx| this.submit(win, cx))),
 			)
 	}
 }

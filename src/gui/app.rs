@@ -40,6 +40,7 @@ pub fn run_app() {
 
 fn start_app(app: &mut App, tokio_rt_handle: Handle) {
 	// -- App Setup
+	gpui_component::init(app);
 	UiPrefsState::init(app);
 	ThemeColors::init(app);
 	bind_zoom_shortcuts(app);
@@ -101,7 +102,10 @@ fn open_root_window(app: &mut App, fmcs: FmcRegistry) {
 	let open_task = app.open_window(
 		options,
 		//
-		move |_win, app| app.new(|cx| RootView::new(fmcs, cx)),
+		move |win, app| {
+			let view = app.new(|cx| RootView::new(fmcs, win, cx));
+			app.new(|cx| gpui_component::Root::new(view, win, cx))
+		},
 	);
 
 	app.spawn(async move |cx| {
